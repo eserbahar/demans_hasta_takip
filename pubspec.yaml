@@ -33,6 +33,9 @@ dependencies:
 
   supabase_flutter: ^2.5.0
 
+  # Opens the privacy policy link on the login screen.
+  url_launcher: ^6.3.0
+
   # Google Fonts (Fraunces + Figtree) for the approved design direction.
   google_fonts: ^6.2.1
 
@@ -50,6 +53,16 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+
+  # Generates all iOS icon sizes from assets/icon/app_icon.png.
+  flutter_launcher_icons: ^0.14.3
+
+# Run with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  ios: true
+  android: false
+  image_path: "assets/icon/app_icon.png"
+  remove_alpha_ios: true
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

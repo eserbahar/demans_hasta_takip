@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'config/app_colors.dart';
 import 'screens/patient_selection_screen.dart';
@@ -14,6 +15,8 @@ const supabasePublishableKey = String.fromEnvironment(
   'SUPABASE_PUBLISHABLE_KEY',
   defaultValue: 'YOUR_PUBLISHABLE_KEY',
 );
+
+const privacyPolicyUrl = 'https://eserbahar.github.io/demans_hasta_takip/privacy.html';
 
 final supabase = Supabase.instance.client;
 String supabaseConnectionStatus = 'Kontrol ediliyor...';
@@ -38,7 +41,7 @@ class Demans1App extends StatelessWidget {
     final displayFont = GoogleFonts.frauncesTextTheme();
 
     return MaterialApp(
-      title: 'Demans Hasta Takip',
+      title: 'Demans Takip',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         scaffoldBackgroundColor: AppColors.background,
@@ -154,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Icon(Icons.health_and_safety, size: 48, color: AppColors.primary),
                   const SizedBox(height: 12),
                   const Text(
-                    'Demans Hasta Takip',
+                    'Demans Takip',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
@@ -191,6 +194,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Giriş Yap'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => launchUrl(
+                      Uri.parse(privacyPolicyUrl),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    child: const Text('Gizlilik Politikası'),
                   ),
                 ],
               ),

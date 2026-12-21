@@ -287,10 +287,6 @@ class _JournalScreenState extends State<JournalScreen> {
     );
   }
 
-  void _showComingSoon(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label: Yakında')));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -305,23 +301,6 @@ class _JournalScreenState extends State<JournalScreen> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.bodyText),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Geçmiş / Raporlar',
-            icon: const Icon(Icons.history),
-            onPressed: () => _showComingSoon('Raporlar'),
-          ),
-          IconButton(
-            tooltip: 'PDF dışa aktar',
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: () => _showComingSoon('PDF dışa aktar'),
-          ),
-          IconButton(
-            tooltip: 'Doktorla paylaş',
-            icon: const Icon(Icons.ios_share),
-            onPressed: () => _showComingSoon('Doktorla paylaş'),
-          ),
-        ],
       ),
       body: Column(
         children: [

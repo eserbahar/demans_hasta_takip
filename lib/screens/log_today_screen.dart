@@ -491,12 +491,6 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     }
   }
 
-  void _showComingSoon(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label: Yakında')),
-    );
-  }
-
   Widget _buildCategoryTile(ActivityCategoryDescriptor descriptor) {
     final status = _todayStatus[descriptor.id];
     final hasEntry = status?.hasEntry ?? false;
@@ -615,16 +609,6 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                 ),
               );
             },
-          ),
-          IconButton(
-            tooltip: 'PDF dışa aktar',
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: () => _showComingSoon('PDF dışa aktar'),
-          ),
-          IconButton(
-            tooltip: 'Doktorla paylaş',
-            icon: const Icon(Icons.ios_share),
-            onPressed: () => _showComingSoon('Doktorla paylaş'),
           ),
           IconButton(
             tooltip: 'Hasta değiştir',
