@@ -330,6 +330,28 @@ void main() {
     expect(backend.rows('fluid_entries'), hasLength(1));
   });
 
+  for (final (name, size, textScale) in const [
+    ('iPhone', Size(393, 852), 1.0),
+    ('iPhone with larger text', Size(393, 852), 1.3),
+    ('small iPhone', Size(375, 667), 1.0),
+  ]) {
+    testWidgets('tiles fit without overflow on $name', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(const MaterialApp(home: LogTodayScreen(selectedPatient: patient)));
+      await tester.pumpAndSettle();
+      final lastTile = find.ancestor(of: find.text('Sosyal Aktivite'), matching: find.byType(InkWell));
+      if (size.height > 800) {
+        final gap = size.height - 34 - tester.getRect(lastTile.first).bottom;
+        expect(gap, inInclusiveRange(0, 16));
+      }
+    });
+  }
+
   test('vitals are validated instead of silently dropped', () {
     String? error(String t, String p, String s, String d) =>
         parseVitals(temperature: t, pulse: p, systolic: s, diastolic: d).$2;

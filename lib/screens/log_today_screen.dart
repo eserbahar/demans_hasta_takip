@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../config/activity_categories.dart';
@@ -548,7 +550,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     }
   }
 
-  Widget _buildCategoryTile(ActivityCategoryDescriptor descriptor) {
+  Widget _buildCategoryTile(ActivityCategoryDescriptor descriptor, {required double scale}) {
     final status = _todayStatus[descriptor.id];
     final hasEntry = status?.hasEntry ?? false;
 
@@ -572,10 +574,10 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      width: 56,
-                      height: 56,
+                      width: 56 * scale,
+                      height: 56 * scale,
                       decoration: BoxDecoration(color: descriptor.tint, shape: BoxShape.circle),
-                      child: Icon(descriptor.icon, color: descriptor.color, size: 28),
+                      child: Icon(descriptor.icon, color: descriptor.color, size: 28 * scale),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -596,7 +598,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  StarRatingDisplay(rating: status?.rating, size: 14, color: descriptor.color),
+                  StarRatingDisplay(rating: status?.rating, size: 15 * scale, color: descriptor.color),
                   const SizedBox(height: 3),
                   if (hasEntry)
                     Text(
@@ -605,7 +607,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 9.5,
+                        fontSize: 11,
                         color: descriptor.color,
                         fontWeight: FontWeight.bold,
                         height: 1.15,
@@ -617,7 +619,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 9.5, color: AppColors.mutedText, height: 1.15),
+                      style: TextStyle(fontSize: 11, color: AppColors.mutedText, height: 1.15),
                     ),
                 ],
               ),
@@ -712,17 +714,33 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     );
   }
 
+  /// Three rows that fill the available height. On short screens the tiles keep
+  /// their minimum height and the grid scrolls instead.
   Widget _buildCategoryGrid() {
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 190,
+    const spacing = 10.0;
+    const padding = EdgeInsets.fromLTRB(12, 8, 12, 12);
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final available = constraints.maxHeight - padding.vertical - 2 * spacing;
+          final tileHeight = math.min(math.max((available / 3).floorToDouble(), 190.0), 300.0);
+          return GridView.builder(
+            padding: padding,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: spacing,
+              crossAxisSpacing: spacing,
+              mainAxisExtent: tileHeight,
+            ),
+            itemCount: activityCategories.length,
+            itemBuilder: (context, index) => _buildCategoryTile(
+              activityCategories[index],
+              scale: math.min(tileHeight / 190, 1.25),
+            ),
+          );
+        },
       ),
-      itemCount: activityCategories.length,
-      itemBuilder: (context, index) => _buildCategoryTile(activityCategories[index]),
     );
   }
 }
