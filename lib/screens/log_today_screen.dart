@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/activity_categories.dart';
 import '../config/app_colors.dart';
+import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/entries.dart';
 import '../models/medication.dart';
+import '../models/medication_logs.dart';
 import '../models/patient.dart';
 import '../widgets/star_rating.dart';
 import 'entries/activity_entry_dialog.dart';
@@ -53,6 +54,8 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
   List<Medication> _medications = [];
   Map<ActivityCategoryId, CategoryTodayStatus> _todayStatus = {};
   bool _isLoadingStatus = true;
+  bool _statusLoadFailed = false;
+  bool _isOpeningMedications = false;
 
   @override
   void initState() {
@@ -64,7 +67,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
       medicalConditions:
           selectedPatient?.medicalConditions ?? ['Alzheimer / Demans', 'Hipertansiyon'],
     );
-    _loadMedications().then((_) => _loadTodayCategoryStatus());
+    _loadTodayCategoryStatus();
   }
 
   String? get _patientId => widget.selectedPatient?.id;
@@ -81,7 +84,8 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           .select('id, name, dosage, time_slot, scheduled_time')
           .eq('patient_id', patientId)
           .eq('is_active', true)
-          .order('scheduled_time');
+          .order('scheduled_time')
+          .timeout(requestTimeout);
 
       final now = DateTime.now();
       final logs = await supabase
@@ -90,30 +94,28 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           .eq('patient_id', patientId)
           .gte('logged_at', DateTime(now.year, now.month, now.day).toUtc().toIso8601String())
           .lt('logged_at', DateTime(now.year, now.month, now.day + 1).toUtc().toIso8601String())
-          .order('logged_at', ascending: false);
-      // Newest first: the first log per medication is its current state, so a
-      // cancellation overrides an earlier "taken".
-      final latestLogs = <String, Map<String, dynamic>>{};
-      for (final log in logs) {
-        latestLogs.putIfAbsent(log['medication_id'] as String, () => log);
+          .order('logged_at', ascending: false)
+          .timeout(requestTimeout);
+      final latestDose = <String, Map<String, dynamic>>{};
+      for (final log in activeDoseLogs(logs)) {
+        latestDose.putIfAbsent(log['medication_id'] as String, () => log);
       }
 
       if (mounted) {
         setState(() {
           _medications = rows.map((row) {
             final scheduledTime = row['scheduled_time'] as String;
-            final latestLog = latestLogs[row['id']];
-            final isTaken = latestLog?['status'] == 'taken';
+            final dose = latestDose[row['id']];
             return Medication(
               id: row['id'] as String,
               name: row['name'] as String,
               dosage: row['dosage'] as String,
               timeSlot: row['time_slot'] as String,
               plannedTime: scheduledTime.substring(0, 5),
-              isTaken: isTaken,
-              takenTime: isTaken
-                  ? _formatTime(DateTime.parse(latestLog!['logged_at'] as String).toLocal())
-                  : null,
+              isTaken: dose != null,
+              takenTime: dose == null
+                  ? null
+                  : _formatTime(DateTime.parse(dose['logged_at'] as String).toLocal()),
             );
           }).toList();
         });
@@ -131,152 +133,128 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
   /// One read-time query per backing table, filtered to
   /// `[start of today, start of tomorrow)` in local time — nothing is ever
   /// overwritten, so history stays intact; only "today" status resets.
+  /// Never throws: on failure the last known status stays and a retry banner
+  /// is shown.
   Future<void> _loadTodayCategoryStatus() async {
     final patientId = _patientId;
     if (patientId == null) {
       setState(() => _isLoadingStatus = false);
       return;
     }
+    try {
+      final status = await _fetchTodayStatus(patientId).timeout(requestTimeout);
+      if (!mounted) return;
+      setState(() {
+        _todayStatus = status;
+        _statusLoadFailed = false;
+        _isLoadingStatus = false;
+      });
+    } catch (error) {
+      debugPrint('Bugünkü durum yüklenemedi: $error');
+      if (!mounted) return;
+      setState(() {
+        _statusLoadFailed = true;
+        _isLoadingStatus = false;
+      });
+    }
+  }
 
+  Future<Map<ActivityCategoryId, CategoryTodayStatus>> _fetchTodayStatus(String patientId) async {
     final now = DateTime.now();
     final startOfDay = DateTime(now.year, now.month, now.day).toUtc().toIso8601String();
     final startOfTomorrow =
         DateTime(now.year, now.month, now.day + 1).toUtc().toIso8601String();
 
+    Future<List<Map<String, dynamic>>> todayRows(String table, String columns) async {
+      return await supabase
+          .from(table)
+          .select(columns)
+          .eq('patient_id', patientId)
+          .gte('logged_at', startOfDay)
+          .lt('logged_at', startOfTomorrow)
+          .order('logged_at', ascending: false);
+    }
+
+    final [medRows, fluidRows, urineRows, nutritionRows, bowelRows, vitalsRows, activityRows] =
+        await Future.wait([
+      todayRows('medication_logs', 'medication_id, status, rating, logged_at'),
+      todayRows('fluid_entries', 'rating, logged_at'),
+      todayRows('urine_entries', 'rating, logged_at'),
+      todayRows('nutrition_entries', 'rating, logged_at'),
+      todayRows('bowel_entries', 'rating, logged_at'),
+      todayRows(
+        'vitals_entries',
+        'id, rating, temperature_c, pulse_bpm, bp_systolic, bp_diastolic, logged_at',
+      ),
+      todayRows('activity_entries', 'category, rating, logged_at'),
+    ]);
+
     final status = <ActivityCategoryId, CategoryTodayStatus>{};
 
-    Future<List<Map<String, dynamic>>> latestRow(String table, String columns) async {
-      try {
-        final rows = await supabase
-            .from(table)
-            .select(columns)
-            .eq('patient_id', patientId)
-            .gte('logged_at', startOfDay)
-            .lt('logged_at', startOfTomorrow)
-            .order('logged_at', ascending: false);
-        return List<Map<String, dynamic>>.from(rows);
-      } on PostgrestException catch (error) {
-        debugPrint('$table için bugünkü durum yüklenemedi: ${error.message}');
-        return const [];
-      }
+    // Newest entry wins; entries from before ratings existed have none.
+    void setRating(ActivityCategoryId id, Iterable<Map<String, dynamic>> rows) {
+      if (rows.isEmpty) return;
+      status[id] = CategoryTodayStatus(rating: rows.first['rating'] as int?);
     }
 
-    // Only the newest log per medication counts, so cancelled doses are ignored.
-    final medRows = await latestRow('medication_logs', 'medication_id, status, rating, logged_at');
-    final seenMedications = <String>{};
-    for (final row in medRows) {
-      if (!seenMedications.add(row['medication_id'] as String)) continue;
-      if (row['status'] != 'taken' || row['rating'] == null) continue;
-      status[ActivityCategoryId.medication] = CategoryTodayStatus(rating: row['rating'] as int?);
-      break;
-    }
+    setRating(ActivityCategoryId.medication, activeDoseLogs(medRows));
+    setRating(ActivityCategoryId.fluid, fluidRows);
+    setRating(ActivityCategoryId.urine, urineRows);
+    setRating(ActivityCategoryId.nutrition, nutritionRows);
+    setRating(ActivityCategoryId.bowel, bowelRows);
 
-    final fluidRows = await latestRow('fluid_entries', 'rating, logged_at');
-    if (fluidRows.isNotEmpty && fluidRows.first['rating'] != null) {
-      status[ActivityCategoryId.fluid] =
-          CategoryTodayStatus(rating: fluidRows.first['rating'] as int?);
-    }
-
-    final urineRows = await latestRow('urine_entries', 'rating, logged_at');
-    if (urineRows.isNotEmpty && urineRows.first['rating'] != null) {
-      status[ActivityCategoryId.urine] =
-          CategoryTodayStatus(rating: urineRows.first['rating'] as int?);
-    }
-
-    final nutritionRows = await latestRow('nutrition_entries', 'rating, logged_at');
-    if (nutritionRows.isNotEmpty) {
-      status[ActivityCategoryId.nutrition] =
-          CategoryTodayStatus(rating: nutritionRows.first['rating'] as int?);
-    }
-
-    final bowelRows = await latestRow('bowel_entries', 'rating, logged_at');
-    if (bowelRows.isNotEmpty) {
-      status[ActivityCategoryId.bowel] =
-          CategoryTodayStatus(rating: bowelRows.first['rating'] as int?);
-    }
-
-    final vitalsRows = await latestRow(
-      'vitals_entries',
-      'id, rating, temperature_c, pulse_bpm, bp_systolic, bp_diastolic, logged_at',
-    );
     if (vitalsRows.isNotEmpty) {
       final entry = VitalsEntry.fromMap(vitalsRows.first);
       status[ActivityCategoryId.vitals] =
           CategoryTodayStatus(rating: entry.rating, detail: entry.summary);
     }
 
-    final activityRows = await latestRow('activity_entries', 'category, rating, logged_at');
     for (final category in ActivityCategory.values) {
-      final rows = activityRows.where((row) => row['category'] == category.dbValue).toList();
-      if (rows.isEmpty) continue;
       final id = switch (category) {
         ActivityCategory.physical => ActivityCategoryId.physical,
         ActivityCategory.mental => ActivityCategoryId.mental,
         ActivityCategory.social => ActivityCategoryId.social,
       };
-      status[id] = CategoryTodayStatus(rating: rows.first['rating'] as int?);
+      setRating(id, activityRows.where((row) => row['category'] == category.dbValue));
     }
-
-    if (mounted) {
-      setState(() {
-        _todayStatus = status;
-        _isLoadingStatus = false;
-      });
-    }
+    return status;
   }
 
-  Future<void> _markMedicationTaken(Medication medication, int rating, String? notes) async {
+  Future<String?> _markMedicationTaken(Medication medication, int rating, String? notes) {
+    return _logDose(medication, status: 'taken', rating: rating, notes: notes);
+  }
+
+  Future<String?> _cancelMedicationTaken(Medication medication) {
+    return _logDose(medication, status: 'cancelled');
+  }
+
+  /// Returns an error message to show, or `null` once the log is saved.
+  Future<String?> _logDose(
+    Medication medication, {
+    required String status,
+    int? rating,
+    String? notes,
+  }) async {
     final patientId = _patientId;
-    if (patientId == null) return;
+    if (patientId == null) return null;
+    final loggedAt = DateTime.now();
     try {
       await supabase.from('medication_logs').insert({
         'patient_id': patientId,
         'medication_id': medication.id,
-        'status': 'taken',
+        'status': status,
         'rating': rating,
         'notes': notes,
-        'logged_at': DateTime.now().toUtc().toIso8601String(),
+        'logged_at': loggedAt.toUtc().toIso8601String(),
         'logged_by': supabase.auth.currentUser!.id,
-      });
-      final now = TimeOfDay.now();
-      if (mounted) {
-        setState(() {
-          medication.isTaken = true;
-          medication.takenTime =
-              '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-        });
-      }
-      await _loadTodayCategoryStatus();
-    } on PostgrestException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-      }
+      }).timeout(requestTimeout);
+    } catch (error) {
+      return saveErrorMessage(error);
     }
-  }
-
-  Future<void> _cancelMedicationTaken(Medication medication) async {
-    final patientId = _patientId;
-    if (patientId == null) return;
-    try {
-      await supabase.from('medication_logs').insert({
-        'patient_id': patientId,
-        'medication_id': medication.id,
-        'status': 'cancelled',
-        'logged_at': DateTime.now().toUtc().toIso8601String(),
-        'logged_by': supabase.auth.currentUser!.id,
-      });
-      if (mounted) {
-        setState(() {
-          medication.isTaken = false;
-          medication.takenTime = null;
-        });
-      }
-      await _loadTodayCategoryStatus();
-    } on PostgrestException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-      }
-    }
+    medication.isTaken = status == 'taken';
+    medication.takenTime = medication.isTaken ? _formatTime(loggedAt) : null;
+    _loadTodayCategoryStatus();
+    return null;
   }
 
   void _showMedicationManagerDialog() {
@@ -285,6 +263,8 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     final timeController = TextEditingController(text: '09:00');
     String selectedTimeSlot = 'Sabah';
     final timeSlots = ['Sabah', 'Öğle', 'Akşam', 'Gece'];
+    bool isSaving = false;
+    String? errorMessage;
 
     showDialog(
       context: context,
@@ -340,9 +320,10 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                                           await supabase
                                               .from('medications')
                                               .update({'is_active': false})
-                                              .eq('id', med.id);
+                                              .eq('id', med.id)
+                                              .timeout(requestTimeout);
                                           if (mounted) {
-                                            setState(() => _medications.remove(med));
+                                            setState(() => _medications.removeWhere((m) => m.id == med.id));
                                           }
                                           if (dialogCtx.mounted) setDialogState(() {});
                                         } catch (error) {
@@ -415,6 +396,10 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                           if (val != null) setDialogState(() => selectedTimeSlot = val);
                         },
                       ),
+                      if (errorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Text(errorMessage!, style: const TextStyle(color: Colors.red)),
+                      ],
                       const SizedBox(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
@@ -427,37 +412,50 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-                            onPressed: () async {
-                              final patientId = _patientId;
-                              final name = nameController.text.trim();
-                              final dosage =
-                                  dosageController.text.trim().isEmpty ? '1 Doz' : dosageController.text.trim();
-                              final plannedTime =
-                                  timeController.text.trim().isEmpty ? '09:00' : timeController.text.trim();
-
-                              if (patientId == null || name.isEmpty) return;
-                              try {
-                                await supabase.from('medications').insert({
-                                  'patient_id': patientId,
-                                  'name': name,
-                                  'dosage': dosage,
-                                  'time_slot': selectedTimeSlot,
-                                  'scheduled_time': plannedTime,
-                                  'created_by': supabase.auth.currentUser!.id,
-                                });
-                                await _loadMedications();
-                                if (dialogCtx.mounted) {
-                                  nameController.clear();
-                                  dosageController.clear();
-                                  setDialogState(() {});
-                                }
-                              } on PostgrestException catch (error) {
-                                if (dialogCtx.mounted) {
-                                  ScaffoldMessenger.of(dialogCtx)
-                                      .showSnackBar(SnackBar(content: Text(error.message)));
-                                }
-                              }
-                            },
+                            onPressed: isSaving
+                                ? null
+                                : () async {
+                                    final patientId = _patientId;
+                                    final name = nameController.text.trim();
+                                    final dosage = dosageController.text.trim().isEmpty
+                                        ? '1 Doz'
+                                        : dosageController.text.trim();
+                                    final plannedTime = timeController.text.trim().isEmpty
+                                        ? '09:00'
+                                        : timeController.text.trim();
+                                    if (patientId == null) return;
+                                    if (name.isEmpty) {
+                                      setDialogState(() => errorMessage = 'İlaç adı zorunludur.');
+                                      return;
+                                    }
+                                    if (!RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$').hasMatch(plannedTime)) {
+                                      setDialogState(
+                                        () => errorMessage = 'Saat 09:00 biçiminde olmalı.',
+                                      );
+                                      return;
+                                    }
+                                    setDialogState(() {
+                                      isSaving = true;
+                                      errorMessage = null;
+                                    });
+                                    try {
+                                      await supabase.from('medications').insert({
+                                        'patient_id': patientId,
+                                        'name': name,
+                                        'dosage': dosage,
+                                        'time_slot': selectedTimeSlot,
+                                        'scheduled_time': plannedTime,
+                                        'created_by': supabase.auth.currentUser!.id,
+                                      }).timeout(requestTimeout);
+                                      nameController.clear();
+                                      dosageController.clear();
+                                      await _loadMedications();
+                                    } catch (error) {
+                                      errorMessage = saveErrorMessage(error);
+                                    }
+                                    isSaving = false;
+                                    if (dialogCtx.mounted) setDialogState(() {});
+                                  },
                             child: const Text('İlacı Kaydet'),
                           ),
                         ],
@@ -481,7 +479,10 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
       case ActivityCategoryId.medication:
         // Refresh first: another caregiver may have given a dose, or the day
         // may have changed since this screen was opened.
+        if (_isOpeningMedications) return;
+        _isOpeningMedications = true;
         final loaded = await _loadMedications();
+        _isOpeningMedications = false;
         if (!mounted) return;
         if (!loaded) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -680,17 +681,48 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
       ),
       body: _isLoadingStatus
           ? const Center(child: CircularProgressIndicator())
-          : GridView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                mainAxisExtent: 190,
-              ),
-              itemCount: activityCategories.length,
-              itemBuilder: (context, index) => _buildCategoryTile(activityCategories[index]),
+          : Column(
+              children: [
+                if (_statusLoadFailed) _buildLoadErrorBanner(),
+                Expanded(child: _buildCategoryGrid()),
+              ],
             ),
+    );
+  }
+
+  Widget _buildLoadErrorBanner() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, color: Colors.red, size: 20),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Bugünkü kayıtlar yüklenemedi, görünen bilgiler eksik olabilir.',
+              style: TextStyle(color: Colors.red, fontSize: 13),
+            ),
+          ),
+          TextButton(
+            onPressed: _loadTodayCategoryStatus,
+            child: const Text('Tekrar dene'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        mainAxisExtent: 190,
+      ),
+      itemCount: activityCategories.length,
+      itemBuilder: (context, index) => _buildCategoryTile(activityCategories[index]),
     );
   }
 }

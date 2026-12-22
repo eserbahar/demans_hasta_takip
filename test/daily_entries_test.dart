@@ -1,0 +1,343 @@
+// Runs the real screens against an in-memory stand-in for the Supabase REST
+// API. Like the real API it returns only the columns a query asks for.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:demans_1/models/patient.dart';
+import 'package:demans_1/screens/entries/vitals_entry_dialog.dart';
+import 'package:demans_1/screens/journal_screen.dart';
+import 'package:demans_1/screens/log_today_screen.dart';
+import 'package:demans_1/widgets/star_rating.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:http/http.dart' as http;
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+const patient = RemotePatient(
+  id: 'p1',
+  fullName: 'Test Hasta',
+  birthDate: null,
+  medicalConditions: [],
+);
+
+class FakeSupabase extends http.BaseClient {
+  final tables = <String, List<Map<String, dynamic>>>{};
+  bool offline = false;
+  Duration delay = Duration.zero;
+  int _nextId = 0;
+
+  List<Map<String, dynamic>> rows(String table) => tables.putIfAbsent(table, () => []);
+
+  void reset() {
+    tables.clear();
+    offline = false;
+    delay = Duration.zero;
+    rows('medications').add({
+      'id': 'm1',
+      'patient_id': 'p1',
+      'name': 'Coraspin',
+      'dosage': '100mg',
+      'time_slot': 'Sabah',
+      'scheduled_time': '09:00:00',
+      'is_active': true,
+    });
+  }
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
+    if (offline) throw http.ClientException('offline', request.url);
+    final data = _handle(request, request is http.Request ? request.body : '');
+    final bytes = utf8.encode(jsonEncode(data));
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      200,
+      contentLength: bytes.length,
+      request: request,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  }
+
+  Object? _handle(http.BaseRequest request, String body) {
+    if (request.url.pathSegments.first == 'auth') return _session();
+    final table = request.url.pathSegments.last;
+    final query = request.url.queryParametersAll;
+    final matching = rows(table).where((row) => _matches(row, query)).toList();
+
+    switch (request.method) {
+      case 'POST':
+        rows(table).add({
+          'id': 'row${_nextId++}',
+          'logged_at': DateTime.now().toUtc().toIso8601String(),
+          'is_active': true,
+          ...jsonDecode(body) as Map<String, dynamic>,
+        });
+        return null;
+      case 'PATCH':
+        for (final row in matching) {
+          row.addAll(jsonDecode(body) as Map<String, dynamic>);
+        }
+        return null;
+      default:
+        final select = query['select']!.single;
+        final columns = select.replaceAll(RegExp(r',\w+\(.*?\)'), '').split(',');
+        if (query['order']?.single.startsWith('logged_at.desc') ?? false) {
+          matching.sort(
+            (a, b) => DateTime.parse(b['logged_at'] as String)
+                .compareTo(DateTime.parse(a['logged_at'] as String)),
+          );
+        }
+        return [
+          for (final row in matching)
+            {
+              for (final column in columns) column: row[column],
+              if (select.contains('medications('))
+                'medications':
+                    rows('medications').firstWhere((m) => m['id'] == row['medication_id']),
+            },
+        ];
+    }
+  }
+
+  bool _matches(Map<String, dynamic> row, Map<String, List<String>> query) {
+    for (final MapEntry(key: column, value: filters) in query.entries) {
+      if (const {'select', 'order', 'columns'}.contains(column)) continue;
+      for (final filter in filters) {
+        final dot = filter.indexOf('.');
+        final value = filter.substring(dot + 1);
+        final ok = switch (filter.substring(0, dot)) {
+          'eq' => '${row[column]}' == value,
+          'gte' => !DateTime.parse(row[column] as String).isBefore(DateTime.parse(value)),
+          'lt' => DateTime.parse(row[column] as String).isBefore(DateTime.parse(value)),
+          final op => throw UnsupportedError(op),
+        };
+        if (!ok) return false;
+      }
+    }
+    return true;
+  }
+
+  Object _session() {
+    final expiresAt =
+        DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
+    String part(Object value) =>
+        base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
+    final header = part({'alg': 'HS256', 'typ': 'JWT'});
+    final payload = part({'sub': 'u1', 'exp': expiresAt});
+    return {
+      'access_token': '$header.$payload.${part('x')}',
+      'token_type': 'bearer',
+      'expires_in': 3600,
+      'refresh_token': 'r',
+      'user': {
+        'id': 'u1',
+        'aud': 'authenticated',
+        'email': 'a@b.c',
+        'app_metadata': <String, dynamic>{},
+        'user_metadata': <String, dynamic>{},
+        'created_at': '2026-01-01T00:00:00Z',
+      },
+    };
+  }
+}
+
+final backend = FakeSupabase();
+
+void useLargeScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1400, 1800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> openPatient(WidgetTester tester) async {
+  useLargeScreen(tester);
+  await tester.pumpWidget(
+    MaterialApp(key: UniqueKey(), home: const LogTodayScreen(selectedPatient: patient)),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> openHistory(WidgetTester tester) async {
+  await tester.pumpWidget(
+    MaterialApp(key: UniqueKey(), home: const JournalScreen(selectedPatient: patient)),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> tap(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text).last);
+  await tester.pumpAndSettle();
+}
+
+int? tileRating(WidgetTester tester, String label) {
+  final tile = find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first;
+  final stars = find.descendant(of: tile, matching: find.byType(StarRatingDisplay));
+  return tester.widget<StarRatingDisplay>(stars).rating;
+}
+
+Future<void> giveDose(WidgetTester tester) async {
+  await tap(tester, 'İlaç');
+  await tap(tester, 'Ver');
+  await tap(tester, 'Verildi Olarak Kaydet');
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://test.supabase.co',
+      publishableKey: 'test',
+      httpClient: backend,
+      authOptions: const FlutterAuthClientOptions(
+        autoRefreshToken: false,
+        detectSessionInUri: false,
+        localStorage: EmptyLocalStorage(),
+      ),
+    );
+    await Supabase.instance.client.auth.signInWithPassword(email: 'a@b.c', password: 'x');
+  });
+  setUp(backend.reset);
+
+  testWidgets('vitals: stars update after saving and after reopening', (tester) async {
+    await openPatient(tester);
+    await tap(tester, 'Ateş/Nabız/Tansiyon');
+    await tester.enterText(find.widgetWithText(TextField, 'Ateş'), '36,6');
+    await tap(tester, 'Kaydet');
+    expect(tileRating(tester, 'Ateş/Nabız/Tansiyon'), 3);
+    expect(find.text('36.6°C'), findsOneWidget);
+    await openPatient(tester);
+    expect(tileRating(tester, 'Ateş/Nabız/Tansiyon'), 3);
+  });
+
+  testWidgets('every other form saves and shows its stars', (tester) async {
+    await openPatient(tester);
+    for (final (label, button) in [
+      ('Beslenme', 'Kaydet'),
+      ('Sıvı Alımı', 'Ekle'),
+      ('Dışkılama', 'Kaydet'),
+      ('Fiziksel Aktivite', 'Kaydet'),
+      ('Zihinsel Aktivite', 'Kaydet'),
+      ('Sosyal Aktivite', 'Kaydet'),
+    ]) {
+      expect(tileRating(tester, label), isNull, reason: label);
+      await tap(tester, label);
+      await tap(tester, button);
+      expect(tileRating(tester, label), 3, reason: label);
+    }
+    await tap(tester, 'İdrar Çıkışı');
+    await tap(tester, '150 ml');
+    await tap(tester, 'Ekle');
+    expect(tileRating(tester, 'İdrar Çıkışı'), 3);
+  });
+
+  testWidgets('a given dose is still given after closing and reopening', (tester) async {
+    await openPatient(tester);
+    await giveDose(tester);
+    expect(find.text('Verildi:'), findsOneWidget);
+
+    await tap(tester, 'Kapat');
+    expect(tileRating(tester, 'İlaç'), 3);
+    await tap(tester, 'İlaç');
+    expect(find.text('Verildi:'), findsOneWidget);
+    expect(find.text('Bekleyen:'), findsNothing);
+
+    await openPatient(tester);
+    await tap(tester, 'İlaç');
+    expect(find.text('Verildi:'), findsOneWidget);
+    expect(find.text('Ver'), findsNothing);
+  });
+
+  testWidgets('a cancelled dose is pending again and leaves the history', (tester) async {
+    await openPatient(tester);
+    await giveDose(tester);
+    await openHistory(tester);
+    expect(find.text('Coraspin 100mg'), findsOneWidget);
+
+    await openPatient(tester);
+    await tap(tester, 'İlaç');
+    await tap(tester, 'İptal Et');
+    await tap(tester, 'Evet, İptal Et');
+    expect(find.text('Bekleyen:'), findsOneWidget);
+    await openPatient(tester);
+    expect(tileRating(tester, 'İlaç'), isNull);
+    await tap(tester, 'İlaç');
+    expect(find.text('Bekleyen:'), findsOneWidget);
+
+    await openHistory(tester);
+    expect(find.text('Coraspin 100mg'), findsNothing);
+  });
+
+  testWidgets('a deleted medication stays deleted, a new one appears', (tester) async {
+    await openPatient(tester);
+    await tap(tester, 'İlaç');
+    await tap(tester, 'İlaçları Yönet');
+    await tester.tap(find.byIcon(Icons.delete));
+    await tester.pumpAndSettle();
+    expect(backend.rows('medications').single['is_active'], isFalse);
+    await tester.enterText(find.widgetWithText(TextField, 'İlaç Adı'), 'Aricept');
+    await tap(tester, 'İlacı Kaydet');
+    await openPatient(tester);
+    await tap(tester, 'İlaç');
+    expect(find.textContaining('Coraspin'), findsNothing);
+    expect(find.textContaining('Aricept'), findsOneWidget);
+  });
+
+  testWidgets('offline: saving shows an error and can be retried', (tester) async {
+    await openPatient(tester);
+    await tap(tester, 'Beslenme');
+    backend.offline = true;
+    await tester.tap(find.text('Kaydet'));
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kaydedilemedi'), findsOneWidget);
+    backend.offline = false;
+    await tap(tester, 'Kaydet');
+    expect(backend.rows('nutrition_entries'), hasLength(1));
+    expect(tileRating(tester, 'Beslenme'), 3);
+  });
+
+  testWidgets('offline: loading ends and doses are never listed as pending', (tester) async {
+    useLargeScreen(tester);
+    backend.offline = true;
+    await tester.pumpWidget(const MaterialApp(home: LogTodayScreen(selectedPatient: patient)));
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Tekrar dene'), findsOneWidget);
+    await tester.tap(find.text('İlaç'));
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('İlaç durumu yüklenemedi'), findsOneWidget);
+    expect(find.text('Ver'), findsNothing);
+    backend.offline = false;
+    await tap(tester, 'Tekrar dene');
+    expect(find.text('Tekrar dene'), findsNothing);
+  });
+
+  testWidgets('tapping save twice stores one entry', (tester) async {
+    await openPatient(tester);
+    await tap(tester, 'Sıvı Alımı');
+    backend.delay = const Duration(seconds: 1);
+    await tester.tap(find.text('Ekle'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Ekle'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    expect(backend.rows('fluid_entries'), hasLength(1));
+  });
+
+  test('vitals are validated instead of silently dropped', () {
+    String? error(String t, String p, String s, String d) =>
+        parseVitals(temperature: t, pulse: p, systolic: s, diastolic: d).$2;
+    expect(error('36,6', '72', '120', '80'), isNull);
+    expect(error('', '', '', ''), contains('En az bir'));
+    expect(error('36.6', '7x', '', ''), contains('Nabız'));
+    expect(error('366', '', '', ''), contains('Ateş'));
+    expect(error('', '', '12', '8'), contains('Büyük tansiyon'));
+    expect(error('', '', '120', ''), contains('birlikte'));
+  });
+}

@@ -8,13 +8,14 @@ import '../../widgets/star_rating.dart';
 /// cancelled logic (`_toggleMedication` in the pre-split `main.dart`) by
 /// showing a small star+notes step before marking a dose taken — the
 /// medication_logs insert itself stays owned by the caller so it can keep
-/// updating the shared `Medication` list / today-status in one place.
+/// updating the shared `Medication` list / today-status in one place. Both
+/// callbacks return an error message to show, or `null` on success.
 /// *(exact UI TBD from user per the implementation plan — placeholder.)*
 Future<void> showMedicationEntryDialog(
   BuildContext context, {
   required List<Medication> medications,
-  required Future<void> Function(Medication medication, int rating, String? notes) onMarkTaken,
-  required Future<void> Function(Medication medication) onCancelTaken,
+  required Future<String?> Function(Medication medication, int rating, String? notes) onMarkTaken,
+  required Future<String?> Function(Medication medication) onCancelTaken,
   required VoidCallback onManageMedications,
 }) async {
   const descriptor = ActivityCategoryDescriptor(
@@ -26,11 +27,27 @@ Future<void> showMedicationEntryDialog(
     tableName: 'medication_logs',
   );
 
+  bool isSaving = false;
+  String? errorMessage;
+
   await showDialog(
     context: context,
     builder: (dialogCtx) {
       return StatefulBuilder(
         builder: (context, setDialogState) {
+          Future<void> save(Future<String?> Function() action) async {
+            setDialogState(() {
+              isSaving = true;
+              errorMessage = null;
+            });
+            final error = await action();
+            if (!dialogCtx.mounted) return;
+            setDialogState(() {
+              isSaving = false;
+              errorMessage = error;
+            });
+          }
+
           final pending = medications.where((m) => !m.isTaken).toList();
           final taken = medications.where((m) => m.isTaken).toList();
 
@@ -70,12 +87,14 @@ Future<void> showMedicationEntryDialog(
                                   backgroundColor: descriptor.color,
                                   foregroundColor: Colors.white,
                                 ),
-                                onPressed: () async {
-                                  final result = await _showRatingStep(context, med, descriptor.color);
-                                  if (result == null) return;
-                                  await onMarkTaken(med, result.$1, result.$2);
-                                  if (dialogCtx.mounted) setDialogState(() {});
-                                },
+                                onPressed: isSaving
+                                    ? null
+                                    : () async {
+                                        final result =
+                                            await _showRatingStep(context, med, descriptor.color);
+                                        if (result == null || !dialogCtx.mounted) return;
+                                        await save(() => onMarkTaken(med, result.$1, result.$2));
+                                      },
                                 child: const Text('Ver'),
                               ),
                             ),
@@ -98,17 +117,21 @@ Future<void> showMedicationEntryDialog(
                                 med.takenTime != null ? 'Verildi: ${med.takenTime}' : 'Verildi',
                               ),
                               trailing: TextButton(
-                                onPressed: () async {
-                                  final confirmed = await _showCancelConfirmation(context, med);
-                                  if (confirmed != true) return;
-                                  await onCancelTaken(med);
-                                  if (dialogCtx.mounted) setDialogState(() {});
-                                },
+                                onPressed: isSaving
+                                    ? null
+                                    : () async {
+                                        final confirmed =
+                                            await _showCancelConfirmation(context, med);
+                                        if (confirmed != true || !dialogCtx.mounted) return;
+                                        await save(() => onCancelTaken(med));
+                                      },
                                 child: const Text('İptal Et'),
                               ),
                             ),
                           )),
                     ],
+                    if (errorMessage != null)
+                      Text(errorMessage!, style: const TextStyle(color: Colors.red)),
                   ],
                 ),
               ),
@@ -191,7 +214,6 @@ Future<(int, String?)?> _showRatingStep(
       );
     },
   );
-  notesController.dispose();
   return result;
 }
 

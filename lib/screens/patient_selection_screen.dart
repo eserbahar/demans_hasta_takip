@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/patient.dart';
 import 'log_today_screen.dart';
@@ -25,6 +25,7 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
     final caregiverNameController = TextEditingController();
     final notesController = TextEditingController();
     String? errorMessage;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -101,7 +102,7 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
                   child: const Text('İptal'),
                 ),
                 ElevatedButton(
-                  onPressed: () async {
+                  onPressed: isSaving ? null : () async {
                     final name = nameController.text.trim();
                     final birthDateText = birthDateController.text.trim();
                     final birthDate = birthDateText.isEmpty
@@ -117,6 +118,10 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
                       return;
                     }
 
+                    setDialogState(() {
+                      isSaving = true;
+                      errorMessage = null;
+                    });
                     try {
                       final userId = supabase.auth.currentUser!.id;
                       final profile = await supabase
@@ -146,12 +151,14 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
                         'role': profile['role'],
                         'granted_by': userId,
                       });
-                      if (!dialogContext.mounted) return;
-                      Navigator.pop(dialogContext);
-                      await _loadPatients();
-                    } on PostgrestException catch (error) {
+                      closeDialog(dialogContext);
+                      if (mounted) await _loadPatients();
+                    } catch (error) {
                       if (dialogContext.mounted) {
-                        setDialogState(() => errorMessage = error.message);
+                        setDialogState(() {
+                          isSaving = false;
+                          errorMessage = saveErrorMessage(error);
+                        });
                       }
                     }
                   },
@@ -162,14 +169,7 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
           },
         );
       },
-    ).then((_) {
-      nameController.dispose();
-      birthDateController.dispose();
-      conditionsController.dispose();
-      emergencyContactController.dispose();
-      caregiverNameController.dispose();
-      notesController.dispose();
-    });
+    );
   }
 
   @override
@@ -189,17 +189,19 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
           .select(
             'id, full_name, birth_date, medical_conditions, emergency_contact, caregiver_name, notes',
           )
-          .order('full_name');
+          .order('full_name')
+          .timeout(requestTimeout);
       if (mounted) {
         setState(() {
           _patients = rows.map((row) => RemotePatient.fromMap(row)).toList();
           _isLoading = false;
         });
       }
-    } on PostgrestException catch (error) {
+    } catch (error) {
+      debugPrint('Hastalar yüklenemedi: $error');
       if (mounted) {
         setState(() {
-          _errorMessage = error.message;
+          _errorMessage = 'İnternet bağlantınızı kontrol edip yenileyin.';
           _isLoading = false;
         });
       }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../config/request_helpers.dart';
 import '../../main.dart' show supabase;
 import '../../widgets/star_rating.dart';
 
@@ -22,9 +22,12 @@ Future<void> showVitalsEntryDialog(
   final diastolicController = TextEditingController();
   final notesController = TextEditingController();
   String? errorMessage;
+  bool isSaving = false;
 
   await showDialog(
     context: context,
+    // A stray tap must not discard typed values or hide a failed save.
+    barrierDismissible: false,
     builder: (dialogCtx) {
       return StatefulBuilder(
         builder: (context, setDialogState) {
@@ -125,44 +128,49 @@ Future<void> showVitalsEntryDialog(
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(dialogCtx),
+                onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
                 child: const Text('İptal'),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white),
-                onPressed: () async {
-                  final temperature = double.tryParse(tempController.text.replaceAll(',', '.'));
-                  final pulse = int.tryParse(pulseController.text);
-                  final systolic = int.tryParse(systolicController.text);
-                  final diastolic = int.tryParse(diastolicController.text);
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        final (values, validationError) = parseVitals(
+                          temperature: tempController.text,
+                          pulse: pulseController.text,
+                          systolic: systolicController.text,
+                          diastolic: diastolicController.text,
+                        );
+                        if (validationError != null) {
+                          setDialogState(() => errorMessage = validationError);
+                          return;
+                        }
 
-                  if (temperature == null && pulse == null && systolic == null && diastolic == null) {
-                    setDialogState(
-                      () => errorMessage = 'En az bir ölçüm (ateş, nabız veya tansiyon) girin.',
-                    );
-                    return;
-                  }
-
-                  try {
-                    await supabase.from('vitals_entries').insert({
-                      'patient_id': patientId,
-                      'rating': rating,
-                      'temperature_c': temperature,
-                      'pulse_bpm': pulse,
-                      'bp_systolic': systolic,
-                      'bp_diastolic': diastolic,
-                      'notes': notesController.text.trim().isEmpty
-                          ? null
-                          : notesController.text.trim(),
-                      'logged_by': supabase.auth.currentUser!.id,
-                    });
-                    if (!dialogCtx.mounted) return;
-                    Navigator.pop(dialogCtx);
-                    onSaved();
-                  } on PostgrestException catch (error) {
-                    setDialogState(() => errorMessage = error.message);
-                  }
-                },
+                        setDialogState(() {
+                          isSaving = true;
+                          errorMessage = null;
+                        });
+                        try {
+                          await supabase.from('vitals_entries').insert({
+                            'patient_id': patientId,
+                            'rating': rating,
+                            ...values,
+                            'notes': notesController.text.trim().isEmpty
+                                ? null
+                                : notesController.text.trim(),
+                            'logged_by': supabase.auth.currentUser!.id,
+                          }).timeout(requestTimeout);
+                          closeDialog(dialogCtx);
+                          onSaved();
+                        } catch (error) {
+                          if (!dialogCtx.mounted) return;
+                          setDialogState(() {
+                            isSaving = false;
+                            errorMessage = saveErrorMessage(error);
+                          });
+                        }
+                      },
                 child: const Text('Kaydet'),
               ),
             ],
@@ -171,9 +179,41 @@ Future<void> showVitalsEntryDialog(
       );
     },
   );
-  tempController.dispose();
-  pulseController.dispose();
-  systolicController.dispose();
-  diastolicController.dispose();
-  notesController.dispose();
+}
+
+/// Validates the four vitals fields. Every filled-in field must be a number in
+/// the range the database accepts, so a typo is reported instead of silently
+/// dropped. Returns the column values, or an error message to show.
+(Map<String, num?>, String?) parseVitals({
+  required String temperature,
+  required String pulse,
+  required String systolic,
+  required String diastolic,
+}) {
+  final fields = [
+    ('temperature_c', 'Ateş', temperature, 30, 45, true),
+    ('pulse_bpm', 'Nabız', pulse, 20, 250, false),
+    ('bp_systolic', 'Büyük tansiyon', systolic, 50, 260, false),
+    ('bp_diastolic', 'Küçük tansiyon', diastolic, 30, 200, false),
+  ];
+  final values = <String, num?>{};
+  for (final (column, label, rawText, min, max, allowDecimal) in fields) {
+    final text = rawText.trim().replaceAll(',', '.');
+    if (text.isEmpty) {
+      values[column] = null;
+      continue;
+    }
+    final value = allowDecimal ? double.tryParse(text) : int.tryParse(text);
+    if (value == null || !(value >= min && value <= max)) {
+      return (const {}, '$label $min-$max arasında bir sayı olmalı.');
+    }
+    values[column] = value;
+  }
+  if (values.values.every((value) => value == null)) {
+    return (const {}, 'En az bir ölçüm (ateş, nabız veya tansiyon) girin.');
+  }
+  if ((values['bp_systolic'] == null) != (values['bp_diastolic'] == null)) {
+    return (const {}, 'Tansiyon için büyük ve küçük değeri birlikte girin.');
+  }
+  return (values, null);
 }

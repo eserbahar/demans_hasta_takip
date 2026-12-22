@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../config/activity_categories.dart';
+import '../../config/request_helpers.dart';
 import '../../main.dart' show supabase;
 import '../../widgets/star_rating.dart';
 
@@ -28,9 +28,12 @@ Future<void> showNutritionEntryDialog(
   int? portionPercent;
   final notesController = TextEditingController();
   String? errorMessage;
+  bool isSaving = false;
 
   await showDialog(
     context: context,
+    // A stray tap must not discard typed values or hide a failed save.
+    barrierDismissible: false,
     builder: (dialogCtx) {
       return StatefulBuilder(
         builder: (context, setDialogState) {
@@ -112,7 +115,7 @@ Future<void> showNutritionEntryDialog(
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(dialogCtx),
+                onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
                 child: const Text('İptal'),
               ),
               ElevatedButton(
@@ -120,25 +123,34 @@ Future<void> showNutritionEntryDialog(
                   backgroundColor: descriptor.color,
                   foregroundColor: Colors.white,
                 ),
-                onPressed: () async {
-                  try {
-                    await supabase.from('nutrition_entries').insert({
-                      'patient_id': patientId,
-                      'rating': rating,
-                      'meal_type': mealType,
-                      'portion_percent': portionPercent,
-                      'notes': notesController.text.trim().isEmpty
-                          ? null
-                          : notesController.text.trim(),
-                      'logged_by': supabase.auth.currentUser!.id,
-                    });
-                    if (!dialogCtx.mounted) return;
-                    Navigator.pop(dialogCtx);
-                    onSaved();
-                  } on PostgrestException catch (error) {
-                    setDialogState(() => errorMessage = error.message);
-                  }
-                },
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        setDialogState(() {
+                          isSaving = true;
+                          errorMessage = null;
+                        });
+                        try {
+                          await supabase.from('nutrition_entries').insert({
+                            'patient_id': patientId,
+                            'rating': rating,
+                            'meal_type': mealType,
+                            'portion_percent': portionPercent,
+                            'notes': notesController.text.trim().isEmpty
+                                ? null
+                                : notesController.text.trim(),
+                            'logged_by': supabase.auth.currentUser!.id,
+                          }).timeout(requestTimeout);
+                          closeDialog(dialogCtx);
+                          onSaved();
+                        } catch (error) {
+                          if (!dialogCtx.mounted) return;
+                          setDialogState(() {
+                            isSaving = false;
+                            errorMessage = saveErrorMessage(error);
+                          });
+                        }
+                      },
                 child: const Text('Kaydet'),
               ),
             ],
@@ -147,5 +159,4 @@ Future<void> showNutritionEntryDialog(
       );
     },
   );
-  notesController.dispose();
 }

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/activity_categories.dart';
 import '../config/app_colors.dart';
+import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/entries.dart';
 import '../models/journal_entry.dart';
+import '../models/medication_logs.dart';
 import '../models/patient.dart';
 import '../widgets/star_rating.dart';
 import 'log_today_screen.dart' show formatTurkishDate;
@@ -26,6 +27,7 @@ class _JournalScreenState extends State<JournalScreen> {
   DateTime _selectedDay = DateTime.now();
   Map<ActivityCategoryId, List<JournalEntry>> _entriesByCategory = {};
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -48,7 +50,25 @@ class _JournalScreenState extends State<JournalScreen> {
     }
 
     setState(() => _isLoading = true);
+    Map<ActivityCategoryId, List<JournalEntry>>? entries;
+    try {
+      entries = await _fetchEntries(patientId, day).timeout(requestTimeout);
+    } catch (error) {
+      debugPrint('Günlük kayıtlar yüklenemedi: $error');
+    }
+    // Ignore a late answer for a day the user has already moved away from.
+    if (!mounted || day != _selectedDay) return;
+    setState(() {
+      _entriesByCategory = entries ?? {};
+      _loadFailed = entries == null;
+      _isLoading = false;
+    });
+  }
 
+  Future<Map<ActivityCategoryId, List<JournalEntry>>> _fetchEntries(
+    String patientId,
+    DateTime day,
+  ) async {
     final startOfDay = DateTime(day.year, day.month, day.day).toUtc().toIso8601String();
     final startOfNextDay =
         DateTime(day.year, day.month, day.day + 1).toUtc().toIso8601String();
@@ -56,29 +76,21 @@ class _JournalScreenState extends State<JournalScreen> {
     final result = <ActivityCategoryId, List<JournalEntry>>{};
 
     Future<List<Map<String, dynamic>>> rowsFor(String table, String columns) async {
-      try {
-        final rows = await supabase
-            .from(table)
-            .select(columns)
-            .eq('patient_id', patientId)
-            .gte('logged_at', startOfDay)
-            .lt('logged_at', startOfNextDay)
-            .order('logged_at', ascending: false);
-        return List<Map<String, dynamic>>.from(rows);
-      } on PostgrestException catch (error) {
-        debugPrint('$table için günlük kayıtlar yüklenemedi: ${error.message}');
-        return const [];
-      }
+      return await supabase
+          .from(table)
+          .select(columns)
+          .eq('patient_id', patientId)
+          .gte('logged_at', startOfDay)
+          .lt('logged_at', startOfNextDay)
+          .order('logged_at', ascending: false);
     }
 
     final medDescriptor = activityCategories.firstWhere((d) => d.id == ActivityCategoryId.medication);
     final medRows = await rowsFor(
       'medication_logs',
-      'status, rating, notes, logged_at, medications(name, dosage)',
+      'medication_id, status, rating, notes, logged_at, medications(name, dosage)',
     );
-    result[ActivityCategoryId.medication] = medRows
-        .where((row) => row['status'] == 'taken')
-        .map((row) {
+    result[ActivityCategoryId.medication] = activeDoseLogs(medRows).map((row) {
       final med = row['medications'] as Map<String, dynamic>?;
       final title = med != null ? '${med['name']} ${med['dosage']}' : 'İlaç verildi';
       return JournalEntry(
@@ -199,12 +211,7 @@ class _JournalScreenState extends State<JournalScreen> {
       }).toList();
     }
 
-    if (mounted) {
-      setState(() {
-        _entriesByCategory = result;
-        _isLoading = false;
-      });
-    }
+    return result;
   }
 
   Widget _buildCategorySection(ActivityCategoryDescriptor descriptor) {
@@ -327,7 +334,20 @@ class _JournalScreenState extends State<JournalScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : ListView(
+                : _loadFailed
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('Kayıtlar yüklenemedi. İnternet bağlantınızı kontrol edin.'),
+                            TextButton(
+                              onPressed: () => _loadJournalEntries(_selectedDay),
+                              child: const Text('Tekrar dene'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     children: activityCategories.map(_buildCategorySection).toList(),
                   ),

@@ -205,8 +205,8 @@ class VitalsEntry {
     final parts = <String>[];
     if (temperatureC != null) parts.add('${temperatureC!.toStringAsFixed(1)}°C');
     if (pulseBpm != null) parts.add('Nb $pulseBpm');
-    if (bpSystolic != null && bpDiastolic != null) {
-      parts.add('TA $bpSystolic/$bpDiastolic');
+    if (bpSystolic != null || bpDiastolic != null) {
+      parts.add('TA ${bpSystolic ?? '-'}/${bpDiastolic ?? '-'}');
     }
     return parts.join(' · ');
   }
