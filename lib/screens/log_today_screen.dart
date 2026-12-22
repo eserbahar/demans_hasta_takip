@@ -333,9 +333,28 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
                                     subtitle: Text('${med.timeSlot} - ${med.plannedTime}'),
                                     trailing: IconButton(
                                       icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                                      onPressed: () {
-                                        setState(() => _medications.removeAt(index));
-                                        setDialogState(() {});
+                                      onPressed: () async {
+                                        try {
+                                          // Deactivate rather than delete: deleting the row
+                                          // would also delete its medication_logs history.
+                                          await supabase
+                                              .from('medications')
+                                              .update({'is_active': false})
+                                              .eq('id', med.id);
+                                          if (mounted) {
+                                            setState(() => _medications.remove(med));
+                                          }
+                                          if (dialogCtx.mounted) setDialogState(() {});
+                                        } catch (error) {
+                                          debugPrint('İlaç silinemedi: $error');
+                                          if (dialogCtx.mounted) {
+                                            ScaffoldMessenger.of(dialogCtx).showSnackBar(
+                                              const SnackBar(
+                                                content: Text('İlaç silinemedi. Lütfen tekrar deneyin.'),
+                                              ),
+                                            );
+                                          }
+                                        }
                                       },
                                     ),
                                   );
