@@ -69,9 +69,12 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
 
   String? get _patientId => widget.selectedPatient?.id;
 
-  Future<void> _loadMedications() async {
+  /// Loads active medications together with today's given/pending state.
+  /// Returns `false` if either query fails, leaving the current list untouched,
+  /// so a failed load is never mistaken for "no dose given today".
+  Future<bool> _loadMedications() async {
     final patientId = _patientId;
-    if (patientId == null) return;
+    if (patientId == null) return false;
     try {
       final rows = await supabase
           .from('medications')
@@ -79,24 +82,51 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           .eq('patient_id', patientId)
           .eq('is_active', true)
           .order('scheduled_time');
+
+      final now = DateTime.now();
+      final logs = await supabase
+          .from('medication_logs')
+          .select('medication_id, status, logged_at')
+          .eq('patient_id', patientId)
+          .gte('logged_at', DateTime(now.year, now.month, now.day).toUtc().toIso8601String())
+          .lt('logged_at', DateTime(now.year, now.month, now.day + 1).toUtc().toIso8601String())
+          .order('logged_at', ascending: false);
+      // Newest first: the first log per medication is its current state, so a
+      // cancellation overrides an earlier "taken".
+      final latestLogs = <String, Map<String, dynamic>>{};
+      for (final log in logs) {
+        latestLogs.putIfAbsent(log['medication_id'] as String, () => log);
+      }
+
       if (mounted) {
         setState(() {
           _medications = rows.map((row) {
             final scheduledTime = row['scheduled_time'] as String;
+            final latestLog = latestLogs[row['id']];
+            final isTaken = latestLog?['status'] == 'taken';
             return Medication(
               id: row['id'] as String,
               name: row['name'] as String,
               dosage: row['dosage'] as String,
               timeSlot: row['time_slot'] as String,
               plannedTime: scheduledTime.substring(0, 5),
+              isTaken: isTaken,
+              takenTime: isTaken
+                  ? _formatTime(DateTime.parse(latestLog!['logged_at'] as String).toLocal())
+                  : null,
             );
           }).toList();
         });
       }
-    } on PostgrestException catch (error) {
-      debugPrint('İlaçlar yüklenemedi: ${error.message}');
+      return true;
+    } catch (error) {
+      debugPrint('İlaçlar yüklenemedi: $error');
+      return false;
     }
   }
+
+  String _formatTime(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
 
   /// One read-time query per backing table, filtered to
   /// `[start of today, start of tomorrow)` in local time — nothing is ever
@@ -115,23 +145,15 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
 
     final status = <ActivityCategoryId, CategoryTodayStatus>{};
 
-    Future<List<Map<String, dynamic>>> latestRow(
-      String table,
-      String columns, {
-      String? equalsColumn,
-      String? equalsValue,
-    }) async {
+    Future<List<Map<String, dynamic>>> latestRow(String table, String columns) async {
       try {
-        var query = supabase
+        final rows = await supabase
             .from(table)
             .select(columns)
             .eq('patient_id', patientId)
             .gte('logged_at', startOfDay)
-            .lt('logged_at', startOfTomorrow);
-        if (equalsColumn != null && equalsValue != null) {
-          query = query.eq(equalsColumn, equalsValue);
-        }
-        final rows = await query.order('logged_at', ascending: false);
+            .lt('logged_at', startOfTomorrow)
+            .order('logged_at', ascending: false);
         return List<Map<String, dynamic>>.from(rows);
       } on PostgrestException catch (error) {
         debugPrint('$table için bugünkü durum yüklenemedi: ${error.message}');
@@ -139,11 +161,14 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
       }
     }
 
-    final medRows = await latestRow('medication_logs', 'rating, logged_at',
-        equalsColumn: 'status', equalsValue: 'taken');
-    if (medRows.isNotEmpty && medRows.first['rating'] != null) {
-      status[ActivityCategoryId.medication] =
-          CategoryTodayStatus(rating: medRows.first['rating'] as int?);
+    // Only the newest log per medication counts, so cancelled doses are ignored.
+    final medRows = await latestRow('medication_logs', 'medication_id, status, rating, logged_at');
+    final seenMedications = <String>{};
+    for (final row in medRows) {
+      if (!seenMedications.add(row['medication_id'] as String)) continue;
+      if (row['status'] != 'taken' || row['rating'] == null) continue;
+      status[ActivityCategoryId.medication] = CategoryTodayStatus(rating: row['rating'] as int?);
+      break;
     }
 
     final fluidRows = await latestRow('fluid_entries', 'rating, logged_at');
@@ -435,6 +460,18 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
 
     switch (descriptor.id) {
       case ActivityCategoryId.medication:
+        // Refresh first: another caregiver may have given a dose, or the day
+        // may have changed since this screen was opened.
+        final loaded = await _loadMedications();
+        if (!mounted) return;
+        if (!loaded) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('İlaç durumu yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.'),
+            ),
+          );
+          return;
+        }
         await showMedicationEntryDialog(
           context,
           medications: _medications,
