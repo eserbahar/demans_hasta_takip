@@ -84,7 +84,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           .select('id, name, dosage, time_slot, scheduled_time')
           .eq('patient_id', patientId)
           .eq('is_active', true)
-          .order('scheduled_time')
+          .order('scheduled_time', ascending: true)
           .timeout(requestTimeout);
 
       final now = DateTime.now();

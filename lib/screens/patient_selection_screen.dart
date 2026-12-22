@@ -189,7 +189,7 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
           .select(
             'id, full_name, birth_date, medical_conditions, emergency_contact, caregiver_name, notes',
           )
-          .order('full_name')
+          .order('full_name', ascending: true)
           .timeout(requestTimeout);
       if (mounted) {
         setState(() {
