@@ -172,7 +172,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
 
     final vitalsRows = await latestRow(
       'vitals_entries',
-      'rating, temperature_c, pulse_bpm, bp_systolic, bp_diastolic, logged_at',
+      'id, rating, temperature_c, pulse_bpm, bp_systolic, bp_diastolic, logged_at',
     );
     if (vitalsRows.isNotEmpty) {
       final entry = VitalsEntry.fromMap(vitalsRows.first);
