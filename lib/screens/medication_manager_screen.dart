@@ -33,7 +33,7 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
     try {
       final rows = await supabase
           .from('medications')
-          .select('id, name, dosage, scheduled_time')
+          .select('id, name, dosage, scheduled_time, meal_timing')
           .eq('patient_id', widget.patientId)
           .eq('is_active', true)
           .order('scheduled_time', ascending: true)
@@ -159,7 +159,7 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
   Widget _buildList() {
     final groups = <String, List<Medication>>{};
     for (final medication in _medications) {
-      groups.putIfAbsent(medication.groupKey, () => []).add(medication);
+      groups.putIfAbsent('${medication.groupKey}|${medication.mealTiming}', () => []).add(medication);
     }
     return Align(
       alignment: Alignment.topCenter,
@@ -193,7 +193,7 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
                     first.name,
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
-                  Text(first.dosage),
+                  Text([first.dosage, ?first.mealTimingLabel].join(' · ')),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,

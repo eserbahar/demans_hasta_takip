@@ -1,3 +1,5 @@
+const mealTimingLabels = {'ac': 'Aç karnına', 'tok': 'Tok karnına'};
+
 /// One planned daily dose. A medicine taken twice a day is two of these.
 class Medication {
   final String id;
@@ -6,6 +8,9 @@ class Medication {
 
   /// Local time as HH:mm.
   final String plannedTime;
+
+  /// A key of [mealTimingLabels], or null when not specified.
+  final String? mealTiming;
   bool isTaken;
   String? takenTime;
 
@@ -18,6 +23,7 @@ class Medication {
     required this.name,
     required this.dosage,
     required this.plannedTime,
+    this.mealTiming,
     this.isTaken = false,
     this.takenTime,
     this.takenAs,
@@ -29,10 +35,13 @@ class Medication {
       name: map['name'] as String,
       dosage: map['dosage'] as String,
       plannedTime: (map['scheduled_time'] as String).substring(0, 5),
+      mealTiming: map['meal_timing'] as String?,
     );
   }
 
   String get label => '$name $dosage';
+
+  String? get mealTimingLabel => mealTimingLabels[mealTiming];
 
   /// Equal for doses of the same medicine and strength.
   String get groupKey => keyFor(name, dosage);

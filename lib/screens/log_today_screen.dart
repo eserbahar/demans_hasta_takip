@@ -77,7 +77,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     try {
       final rows = await supabase
           .from('medications')
-          .select('id, name, dosage, scheduled_time')
+          .select('id, name, dosage, scheduled_time, meal_timing')
           .eq('patient_id', patientId)
           .eq('is_active', true)
           .order('scheduled_time', ascending: true)

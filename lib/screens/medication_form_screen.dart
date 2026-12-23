@@ -32,6 +32,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
   late final _dosageController =
       TextEditingController(text: _isEditing ? _editing.first.dosage : '');
   late final _times = {for (final dose in _editing) dose.plannedTime};
+  late String? _mealTiming = _isEditing ? _editing.first.mealTiming : null;
   bool _isSaving = false;
   String? _errorMessage;
 
@@ -105,6 +106,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           'p_name': name,
           'p_dosage': dosage,
           'p_times': times,
+          'p_meal_timing': _mealTiming,
         }).timeout(requestTimeout);
         if (mounted) Navigator.of(context).pop(true);
         return;
@@ -119,6 +121,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
             // Required column from before the exact time replaced it.
             'time_slot': timeSlotFor(time),
             'scheduled_time': time,
+            'meal_timing': _mealTiming,
             'created_by': userId,
           },
       ]).timeout(requestTimeout);
@@ -156,6 +159,28 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
                       _field(_nameController, 'İlaç adı', 'Örn: Coraspin'),
                       const SizedBox(height: 12),
                       _field(_dosageController, 'Doz', 'Örn: 100 mg veya 1 tablet'),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Aç mı, tok mu alınacak?',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('Bilmiyorsanız boş bırakabilirsiniz.'),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final MapEntry(:key, :value) in mealTimingLabels.entries)
+                            ChoiceChip(
+                              label: Text(value),
+                              selected: _mealTiming == key,
+                              onSelected: _isSaving
+                                  ? null
+                                  : (selected) =>
+                                      setState(() => _mealTiming = selected ? key : null),
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: 20),
                       Text(
                         'Hangi saatlerde verilecek?',

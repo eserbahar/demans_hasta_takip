@@ -81,7 +81,9 @@ Future<void> showMedicationEntryDialog(
                             child: ListTile(
                               leading: Icon(Icons.medication, color: descriptor.color),
                               title: Text('${med.name} ${med.dosage}'),
-                              subtitle: Text('Saat ${med.plannedTime}'),
+                              subtitle: Text(
+                                ['Saat ${med.plannedTime}', ?med.mealTimingLabel].join(' · '),
+                              ),
                               trailing: ElevatedButton(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: descriptor.color,

@@ -45,7 +45,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 
 ### İlaç Takibi
 - İlaçlar sayfası: ilaç başına bir kart, günün tüm saatleriyle; ekleme, düzenleme, tek saati veya ilacı silme (onaylı)
-- İlaç adı, doz ve bir veya daha fazla kesin saat; her saat ayrı verilir ve kaydedilir
+- İlaç adı, doz, aç/tok karnına (isteğe bağlı) ve bir veya daha fazla kesin saat; her saat ayrı verilir ve kaydedilir
 - Verildi / verilmedi durumu, iptal onay mekanizması; iptal edilen doz geçmişte verilmiş görünmez
 - Pencere her açıldığında güncel durum yüklenir; yüklenemezse çift doz riskine karşı pencere açılmaz
 - Silinen ilaç pasifleştirilir (`is_active = false`), geçmişi korunur
@@ -184,6 +184,7 @@ supabase/
     004_account_deletion.sql         # hesap kapatma, geri alma ve 30 gün sonra kalıcı silme
     005_patient_blood_type.sql       # hasta kan grubu
     006_medication_log_snapshot.sql  # verilen dozun o anki ad/doz/saati, ilaç düzenleme
+    007_medication_meal_timing.sql   # aç/tok karnına bilgisi
   templates/                         # Auth e-posta şablonları (dashboard'a elle yapıştırılır)
 
 test/

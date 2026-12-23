@@ -78,6 +78,7 @@ class FakeSupabase extends http.BaseClient {
       for (final (i, row) in edited.indexed) {
         row['name'] = params['p_name'];
         row['dosage'] = params['p_dosage'];
+        row['meal_timing'] = params['p_meal_timing'];
         row['scheduled_time'] = '${(params['p_times'] as List)[i]}:00';
       }
       return null;
@@ -309,6 +310,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'İlaç adı'), 'Aricept');
     await tap(tester, 'İlacı Kaydet');
     expect(find.text('En az bir saat seçin.'), findsOneWidget);
+    await tap(tester, 'Tok karnına');
     await tap(tester, '18:00');
     await tap(tester, '08:00');
     await tap(tester, 'Başka saat');
@@ -318,6 +320,8 @@ void main() {
     expect([for (final row in added) row['scheduled_time']], ['08:00', '09:00', '18:00']);
     expect([for (final row in added) row['time_slot']], ['Sabah', 'Sabah', 'Akşam']);
     expect({for (final row in added) row['dosage']}, {'1 doz'});
+    expect({for (final row in added) row['meal_timing']}, {'tok'});
+    expect(find.text('1 doz · Tok karnına'), findsOneWidget);
     expect(find.text('Aricept'), findsOneWidget);
 
     await tap(tester, 'İlaç Ekle');
@@ -335,9 +339,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('İlaç Takibi'), findsOneWidget);
     expect(find.textContaining('Coraspin'), findsNothing);
-    expect(find.text('Saat 08:00'), findsOneWidget);
-    expect(find.text('Saat 09:00'), findsNothing);
-    expect(find.text('Saat 18:00'), findsOneWidget);
+    expect(find.text('Saat 08:00 · Tok karnına'), findsOneWidget);
+    expect(find.textContaining('Saat 09:00'), findsNothing);
+    expect(find.text('Saat 18:00 · Tok karnına'), findsOneWidget);
   });
 
   testWidgets('editing a medication leaves given doses as they were', (tester) async {
@@ -351,6 +355,13 @@ void main() {
     await tester.tap(find.byTooltip('Coraspin ilacını düzenle'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Doz'), '300mg');
+    await tap(tester, 'Aç karnına');
+    await tap(tester, 'Değişiklikleri Kaydet');
+    expect(find.text('300mg · Aç karnına'), findsOneWidget);
+    // Opening it again shows the choice, and a second tap clears it.
+    await tester.tap(find.byTooltip('Coraspin ilacını düzenle'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Aç karnına');
     await tap(tester, 'Değişiklikleri Kaydet');
     expect(find.text('300mg'), findsOneWidget);
     await tester.pageBack();
