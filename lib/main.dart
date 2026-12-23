@@ -5,8 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'config/app_colors.dart';
 import 'config/auth_errors.dart';
+import 'screens/account_status_gate.dart';
 import 'screens/password_reset_screen.dart';
-import 'screens/patient_selection_screen.dart';
 import 'screens/sign_up_screen.dart';
 
 const supabaseUrl = String.fromEnvironment(
@@ -87,7 +87,7 @@ class AuthGate extends StatelessWidget {
         if (supabase.auth.currentSession == null) {
           return const LoginScreen();
         }
-        return const PatientSelectionScreen();
+        return AccountStatusGate(key: ValueKey(supabase.auth.currentUser?.id));
       },
     );
   }

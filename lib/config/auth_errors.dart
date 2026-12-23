@@ -1,7 +1,10 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// User-facing Turkish message for a failed sign-in or sign-up request.
+/// User-facing Turkish message for a failed account request.
 String authErrorMessage(Object error) {
+  if (error is PostgrestException) {
+    return 'İşlem tamamlanamadı. Lütfen daha sonra tekrar deneyin.';
+  }
   if (error is! AuthException || error is AuthRetryableFetchException) {
     return 'Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.';
   }

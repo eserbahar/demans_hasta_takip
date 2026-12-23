@@ -16,7 +16,7 @@ String? newPasswordError(String password, String repeat) {
   return password == repeat ? null : 'Şifreler aynı değil.';
 }
 
-/// Busy, error and info state shared by the sign-up and password reset screens.
+/// Busy, error and info state shared by the account screens.
 mixin AuthFormState<T extends StatefulWidget> on State<T> {
   bool isBusy = false;
   String? errorMessage;
@@ -40,9 +40,13 @@ mixin AuthFormState<T extends StatefulWidget> on State<T> {
     if (mounted) setState(() => isBusy = false);
   }
 
-  Widget buildAuthScaffold({required String title, required List<Widget> children}) {
+  Widget buildAuthScaffold({
+    required String title,
+    required List<Widget> children,
+    bool showBackButton = true,
+  }) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), automaticallyImplyLeading: showBackButton),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -119,8 +123,9 @@ mixin AuthFormState<T extends StatefulWidget> on State<T> {
     ];
   }
 
-  Widget buildSubmitButton(String label, Future<void> Function() onPressed) {
+  Widget buildSubmitButton(String label, Future<void> Function() onPressed, {Color? color}) {
     return ElevatedButton(
+      style: color == null ? null : ElevatedButton.styleFrom(foregroundColor: color),
       onPressed: isBusy ? null : onPressed,
       child: isBusy
           ? const SizedBox(

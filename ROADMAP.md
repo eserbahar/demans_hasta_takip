@@ -284,7 +284,7 @@ Tamamlanan temel işler:
 - `lib/main.dart` feature-bazlı klasörlere ayrıldı (`lib/config`, `lib/models`, `lib/widgets`, `lib/screens`, `lib/screens/entries`).
 - `supabase/migrations/002_activity_tracking.sql` ile 4 yeni tablo (`nutrition_entries`, `bowel_entries`, `activity_entries`, `vitals_entries`) ve mevcut 3 tabloya (`medication_logs`, `fluid_entries`, `urine_entries`) `rating` kolonu eklendi.
 
-- Hesap oluşturma ve şifre yenileme (e-posta koduyla) eklendi; kullanıcı rolleri veritabanında kilitlendi (`003_lock_user_roles.sql`).
+- Hesap oluşturma, şifre yenileme (e-posta koduyla) ve hesap silme (30 gün geri alma süresiyle) eklendi; kullanıcı rolleri veritabanında kilitlendi (`003_lock_user_roles.sql`).
 - İlaç durumu, bağlantı hataları ve çift kayıt sorunları düzeltildi; widget testleri eklendi.
 - iOS sürümü Codemagic ile TestFlight'a yükleniyor.
 
@@ -355,7 +355,7 @@ Bu plan, uygulanabilir ve güvenli bir hasta bakım takip sistemi kurmak için g
 
 ## 8. Bir Sonraki Teknik Adımlar
 
-**App Store yayınından önce:** uygulama içinden hesap silme, "doktorunuza danışın" uyarısı, gizlilik politikasına saklama süresi ve onay geri çekme, kendi alan adıyla e-posta servisi, KVKK/GDPR değerlendirmesi.
+**App Store yayınından önce:** "doktorunuza danışın" uyarısı, kendi alan adıyla e-posta servisi, KVKK/GDPR değerlendirmesi.
 
 **Sonrasında:** günlük girişleri düzeltme/silme, ilaç hatırlatıcıları, hastayı bakıcılar arasında paylaşma ve aşağıdaki maddeler.
 

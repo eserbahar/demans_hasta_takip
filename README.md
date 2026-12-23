@@ -20,6 +20,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - Supabase Auth ile e-posta/şifre girişi
 - **Hesap oluşturma**: e-postayla gelen kodla doğrulama, gizlilik/sağlık verisi onayı
 - **Şifre yenileme**: e-postayla gelen kod + yeni şifre; diğer cihazlardaki oturumlar kapatılır
+- **Hesap silme**: Hesabım → Hesabı Sil; şifre onayı, hemen kapatma, 30 gün içinde geri alma, sonra kalıcı silme
 - Bağlantı sorunlarında tüm ekranlarda hata mesajı ve tekrar deneme (sonsuz yükleme yok); formlar çift kaydı engeller
 - iOS sürümü Codemagic ile derlenip TestFlight'a yüklenir
 - Supabase PostgreSQL bağlantısı ve RLS tabanlı erişim
@@ -153,6 +154,8 @@ lib/
   screens/
     sign_up_screen.dart              # hesap oluşturma + e-posta kodu
     password_reset_screen.dart       # şifre yenileme
+    account_status_gate.dart         # silinmeyi bekleyen hesap için geri alma ekranı
+    account_screen.dart              # Hesabım ve hesap silme
     patient_selection_screen.dart
     log_today_screen.dart            # "Bugünü Kaydet" — ana ekran
     journal_screen.dart              # "Günlük"
@@ -170,11 +173,12 @@ supabase/
     001_initial_schema.sql
     002_activity_tracking.sql        # 9 kategori için yıldız + yeni tablolar (ek/additive)
     003_lock_user_roles.sql          # kullanıcı kendi rolünü seçemez/değiştiremez
+    004_account_deletion.sql         # hesap kapatma, geri alma ve 30 gün sonra kalıcı silme
   templates/                         # Auth e-posta şablonları (dashboard'a elle yapıştırılır)
 
 test/
   daily_entries_test.dart            # günlük kayıt ekranları (sahte Supabase ile)
-  account_test.dart                  # giriş, hesap oluşturma, şifre yenileme
+  account_test.dart                  # giriş, hesap oluşturma, şifre yenileme, hesap silme
 ```
 
 ## Testler
@@ -192,7 +196,6 @@ Supabase entegrasyonu ve 9 kategorili günlük takip tasarımı uçtan uca çal�
 Henüz tamamlanmamış / taslak durumda olan başlıca konular:
 
 - 9 kategorinin giriş formu alanları kesinleşmedi — mevcut alanlar (öğün tipi, kıvam, süre vb.) yer tutucu/örnek niteliğindedir
-- Uygulama içinden hesap silme (App Store yayını için zorunlu)
 - Kaydedilmiş günlük girişleri düzeltme/silme
 - Raporlar ekranı, PDF dışa aktarma ve doktorla paylaşma ("Yakında" ikonları App Store hazırlığında kaldırıldı)
 - Yayın öncesi kendi alan adıyla e-posta servisi (şu an Gmail SMTP)

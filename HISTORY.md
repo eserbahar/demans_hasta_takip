@@ -33,6 +33,7 @@ Migration dosyaları:
 supabase/migrations/001_initial_schema.sql
 supabase/migrations/002_activity_tracking.sql
 supabase/migrations/003_lock_user_roles.sql
+supabase/migrations/004_account_deletion.sql
 ```
 
 `001` ile oluşturulan tablolar:
@@ -75,6 +76,14 @@ supabase/migrations/003_lock_user_roles.sql
 - Kontrol: `select has_column_privilege('authenticated', 'public.profiles', 'role', 'update');` → `false`
 - **Dikkat:** `grant ... on all tables in schema public to authenticated` tekrar çalıştırılırsa (001/002'nin sonundaki gibi) bu kısıtlama geri alınır; sonraki migration'larda yeni tablolara tek tek izin verin veya `003`'ü yeniden çalıştırın.
 
+`004` ile eklenenler (hesap silme, iki aşamalı):
+
+- `profiles.deletion_requested_at`: dolu olduğunda hesap kilitlidir. `is_active_user()` bunu `is_active` ile birlikte kontrol eder; `has_patient_access`, `can_manage_patient_access` ve `patients` politikaları bu fonksiyonu kullanır. Yeni politikalar da `created_by = auth.uid()` ile yetinmemeli, `is_active_user()` kontrolünü içermelidir.
+- `request_account_deletion()` / `cancel_account_deletion()`: istemcinin çağırdığı RPC'ler.
+- `purge_deleted_accounts()`: 30 günü dolan hesapları, oluşturdukları hastaları ve kayıtlarını kalıcı siler. İstemciden çağrılamaz; `pg_cron` her gün 03:15 UTC'de çalıştırır.
+- 30 gün hem SQL'de hem `accountDeletionPeriod` sabitinde (`account_status_gate.dart`) yazılıdır; birlikte değiştirin.
+- **Hasta paylaşımı eklenirken yeniden ele alınmalı:** şu an silinen hesabın oluşturduğu hastalar, başkasıyla paylaşılmış olsa bile silinir. Başkasının hastasına kayıt girmiş bir hesap ise `on delete restrict` nedeniyle silinemez (uyarı loglanır).
+
 ## Tamamlanan Flutter akışı
 
 1. Uygulama Supabase'i başlatır.
@@ -107,7 +116,7 @@ supabase/migrations/003_lock_user_roles.sql
 
 **Eklenenler**
 
-- Hesap oluşturma, şifre yenileme ve ortak `lib/widgets/auth_form.dart`
+- Hesap oluşturma, şifre yenileme, hesap silme ve ortak `lib/widgets/auth_form.dart`
 - Türkçe Auth hata mesajları (`lib/config/auth_errors.dart`)
 - Telefon ekranını dolduran kategori kutuları
 - Sahte Supabase sunucusuyla çalışan widget testleri; bozuk şablon testi (`widget_test.dart`) silindi
@@ -147,7 +156,6 @@ Supabase endpoint bağlantısı ve `profiles` sorgusu gerçek projede doğrulanm
 
 ## Sıradaki işler
 
-- Uygulama içinden hesap silme. `patients.created_by` ve `logged_by` alanları `on delete restrict` olduğu için kullanıcının verisini de silen ayrı bir veritabanı fonksiyonu gerekir
 - Günlük girişleri düzeltme/silme
 - Yayın öncesi kendi alan adıyla SMTP (şu an Gmail)
 - 9 kategorinin giriş formu alanlarını kesinleştirmek

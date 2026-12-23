@@ -1,4 +1,4 @@
-// Runs the login, sign-up and password reset screens against an in-memory stand-in for the
+// Runs the login, sign-up, password reset and account deletion screens against an in-memory stand-in for the
 // Supabase auth API.
 import 'dart:convert';
 
@@ -17,6 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class FakeAuth extends http.BaseClient {
   final requests = <(String, Map<String, dynamic>)>[];
   String? registeredEmail;
+  String? deletionRequestedAt;
   bool offline = false;
 
   List<Map<String, dynamic>> sent(String endpoint) =>
@@ -31,7 +32,7 @@ class FakeAuth extends http.BaseClient {
     requests.add((path, body));
     final (status, data) = _answer(path, body);
     return http.StreamedResponse(
-      Stream.value(utf8.encode(jsonEncode(data))),
+      Stream.value(status == 204 ? <int>[] : utf8.encode(jsonEncode(data))),
       status,
       request: request,
       headers: {'content-type': 'application/json; charset=utf-8'},
@@ -53,7 +54,21 @@ class FakeAuth extends http.BaseClient {
           return (422, {'code': 422, 'error_code': 'same_password', 'msg': 'same password'});
         }
         return (200, _user('ayse@example.com'));
+      case 'profiles':
+        return (200, [
+          {'deletion_requested_at': deletionRequestedAt},
+        ]);
+      case 'request_account_deletion':
+        deletionRequestedAt = '2026-12-23T10:00:00+00:00';
+        return (200, '2027-01-22T10:00:00+00:00');
+      case 'cancel_account_deletion':
+        deletionRequestedAt = null;
+        return (204, null);
       case 'token':
+        if (body['password'] == 'dogru-sifre') return (200, _session('${body['email']}'));
+        if (body['password'] == 'yanlis-sifre') {
+          return (400, {'code': 400, 'error_code': 'invalid_credentials', 'msg': 'invalid'});
+        }
         return (400, {'code': 400, 'error_code': 'email_not_confirmed', 'msg': 'not confirmed'});
       case 'patients':
         return (200, <Object>[]);
@@ -164,6 +179,7 @@ void main() {
   setUp(() async {
     backend.offline = false;
     backend.registeredEmail = null;
+    backend.deletionRequestedAt = null;
     await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
     backend.requests.clear();
   });
@@ -259,5 +275,44 @@ void main() {
     expect(backend.sent('user').last['password'], 'yeni-sifre');
     expect(find.byType(PasswordResetScreen), findsNothing);
     expect(find.byType(PatientSelectionScreen), findsOneWidget);
+  });
+
+  testWidgets('deletes the account after a password check and can restore it', (tester) async {
+    Future<void> login() async {
+      await tester.enterText(find.widgetWithText(TextField, 'E-posta'), 'ayse@example.com');
+      await tester.enterText(find.widgetWithText(TextField, 'Şifre'), 'dogru-sifre');
+      await tapText(tester, 'Giriş Yap');
+    }
+
+    await openLogin(tester);
+    await login();
+    expect(find.byType(PatientSelectionScreen), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hesabım'));
+    await tester.pumpAndSettle();
+    expect(find.text('ayse@example.com'), findsOneWidget);
+    await tapText(tester, 'Hesabı Sil');
+    expect(find.textContaining('30 gün sonra kalıcı'), findsOneWidget);
+
+    await tapText(tester, 'Hesabımı Sil');
+    expect(find.textContaining('şifrenizi girin'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Şifreniz'), 'yanlis-sifre');
+    await tapText(tester, 'Hesabımı Sil');
+    expect(find.textContaining('şifre hatalı'), findsOneWidget);
+    expect(backend.sent('request_account_deletion'), isEmpty);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Şifreniz'), 'dogru-sifre');
+    await tapText(tester, 'Hesabımı Sil');
+    expect(find.textContaining('22.01.2027'), findsOneWidget);
+    expect(Supabase.instance.client.auth.currentSession, isNull);
+    await tapText(tester, 'Tamam');
+    expect(find.byType(LoginScreen), findsOneWidget);
+
+    await login();
+    expect(find.byType(PatientSelectionScreen), findsNothing);
+    expect(find.textContaining('22.01.2027'), findsOneWidget);
+    await tapText(tester, 'Hesabımı Geri Al');
+    expect(find.byType(PatientSelectionScreen), findsOneWidget);
+    expect(backend.deletionRequestedAt, isNull);
   });
 }

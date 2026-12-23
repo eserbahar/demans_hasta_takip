@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/patient.dart';
+import 'account_screen.dart';
 import 'log_today_screen.dart';
 
 class PatientSelectionScreen extends StatefulWidget {
@@ -232,6 +233,13 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
             tooltip: 'Yenile',
             onPressed: _loadPatients,
             icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: 'Hesabım',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
+            ),
+            icon: const Icon(Icons.manage_accounts),
           ),
           IconButton(
             tooltip: 'Çıkış yap',
