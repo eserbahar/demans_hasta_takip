@@ -82,33 +82,23 @@ Future<void> showVitalsEntryDialog(
                       ),
                     ],
                   ),
+                  const SizedBox(height: 20),
+                  const Text('Tansiyon (mmHg)', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: systolicController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Tansiyon (büyük)',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
+                      Expanded(child: _pressureField(systolicController, 'Büyük', '120')),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: Text('/', style: TextStyle(fontSize: 24)),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: diastolicController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Tansiyon (küçük)',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                      ),
+                      Expanded(child: _pressureField(diastolicController, 'Küçük', '80')),
                     ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    "12'ye 8 ise 120 ve 80 yazın.",
+                    style: TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 16),
                   TextField(
@@ -181,6 +171,24 @@ Future<void> showVitalsEntryDialog(
   );
 }
 
+/// Short label that never gets cut off on a phone; the heading above both
+/// fields says what they are.
+Widget _pressureField(TextEditingController controller, String label, String example) {
+  return TextField(
+    controller: controller,
+    keyboardType: TextInputType.number,
+    style: const TextStyle(fontSize: 18),
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: example,
+      hintStyle: const TextStyle(color: Colors.black38),
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      border: const OutlineInputBorder(),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    ),
+  );
+}
+
 /// Validates the four vitals fields. Every filled-in field must be a number in
 /// the range the database accepts, so a typo is reported instead of silently
 /// dropped. Returns the column values, or an error message to show.
@@ -214,6 +222,9 @@ Future<void> showVitalsEntryDialog(
   }
   if ((values['bp_systolic'] == null) != (values['bp_diastolic'] == null)) {
     return (const {}, 'Tansiyon için büyük ve küçük değeri birlikte girin.');
+  }
+  if (values case {'bp_systolic': final num high, 'bp_diastolic': final num low} when high <= low) {
+    return (const {}, 'Büyük tansiyon küçükten yüksek olmalı. Değerler yer değiştirmiş olabilir.');
   }
   return (values, null);
 }

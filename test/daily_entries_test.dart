@@ -243,9 +243,12 @@ void main() {
     await openPatient(tester);
     await tap(tester, 'Ateş/Nabız/Tansiyon');
     await tester.enterText(find.widgetWithText(TextField, 'Ateş'), '36,6');
+    await tester.enterText(find.widgetWithText(TextField, 'Büyük'), '128');
+    await tester.enterText(find.widgetWithText(TextField, 'Küçük'), '82');
     await tap(tester, 'Kaydet');
     expect(tileRating(tester, 'Ateş/Nabız/Tansiyon'), 3);
-    expect(find.text('36.6°C'), findsOneWidget);
+    expect(find.text('36.6°C · TA 128/82'), findsOneWidget);
+    expect(backend.rows('vitals_entries').single['bp_systolic'], 128);
     await openPatient(tester);
     expect(tileRating(tester, 'Ateş/Nabız/Tansiyon'), 3);
   });
@@ -756,6 +759,7 @@ void main() {
     expect(error('36.6', '7x', '', ''), contains('Nabız'));
     expect(error('366', '', '', ''), contains('Ateş'));
     expect(error('', '', '12', '8'), contains('Büyük tansiyon'));
+    expect(error('', '', '80', '120'), contains('yer değiştirmiş'));
     expect(error('', '', '120', ''), contains('birlikte'));
   });
 }
