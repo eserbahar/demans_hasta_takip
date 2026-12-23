@@ -76,12 +76,15 @@ class FakeSupabase extends http.BaseClient {
 
     switch (request.method) {
       case 'POST':
-        rows(table).add({
-          'id': 'row${_nextId++}',
-          'logged_at': DateTime.now().toUtc().toIso8601String(),
-          'is_active': true,
-          ...jsonDecode(body) as Map<String, dynamic>,
-        });
+        final decoded = jsonDecode(body);
+        for (final row in decoded is List ? decoded : [decoded]) {
+          rows(table).add({
+            'id': 'row${_nextId++}',
+            'logged_at': DateTime.now().toUtc().toIso8601String(),
+            'is_active': true,
+            ...row as Map<String, dynamic>,
+          });
+        }
         return query.containsKey('select') ? [rows(table).last] : null;
       case 'PATCH':
         for (final row in matching) {
@@ -117,6 +120,7 @@ class FakeSupabase extends http.BaseClient {
         final value = filter.substring(dot + 1);
         final ok = switch (filter.substring(0, dot)) {
           'eq' => '${row[column]}' == value,
+          'in' => value.replaceAll(RegExp('[(")]'), '').split(',').contains('${row[column]}'),
           'gte' => !DateTime.parse(row[column] as String).isBefore(DateTime.parse(value)),
           'lt' => DateTime.parse(row[column] as String).isBefore(DateTime.parse(value)),
           final op => throw UnsupportedError(op),
@@ -282,15 +286,50 @@ void main() {
     await openPatient(tester);
     await tap(tester, 'İlaç');
     await tap(tester, 'İlaçları Yönet');
-    await tester.tap(find.byIcon(Icons.delete));
+    await tester.tap(find.byTooltip('Coraspin ilacını sil'));
     await tester.pumpAndSettle();
+    await tap(tester, 'Vazgeç');
+    expect(backend.rows('medications').single['is_active'], isTrue);
+    await tester.tap(find.byTooltip('Coraspin ilacını sil'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Sil');
     expect(backend.rows('medications').single['is_active'], isFalse);
-    await tester.enterText(find.widgetWithText(TextField, 'İlaç Adı'), 'Aricept');
+
+    await tap(tester, 'İlaç Ekle');
     await tap(tester, 'İlacı Kaydet');
-    await openPatient(tester);
-    await tap(tester, 'İlaç');
+    expect(find.text('İlaç adını girin.'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'İlaç adı'), 'Aricept');
+    await tap(tester, 'İlacı Kaydet');
+    expect(find.text('En az bir saat seçin.'), findsOneWidget);
+    await tap(tester, '18:00');
+    await tap(tester, '08:00');
+    await tap(tester, 'Başka saat');
+    await tap(tester, 'Tamam');
+    await tap(tester, 'İlacı Kaydet');
+    final added = backend.rows('medications').skip(1).toList();
+    expect([for (final row in added) row['scheduled_time']], ['08:00', '09:00', '18:00']);
+    expect([for (final row in added) row['time_slot']], ['Sabah', 'Sabah', 'Akşam']);
+    expect({for (final row in added) row['dosage']}, {'1 doz'});
+    expect(find.text('Aricept'), findsOneWidget);
+
+    await tap(tester, 'İlaç Ekle');
+    await tester.enterText(find.widgetWithText(TextField, 'İlaç adı'), 'aricept');
+    await tap(tester, '08:00');
+    await tap(tester, 'İlacı Kaydet');
+    expect(find.text('Bu ilaç 08:00 için zaten ekli.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('09:00 saatini sil'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Sil');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('İlaç Takibi'), findsOneWidget);
     expect(find.textContaining('Coraspin'), findsNothing);
-    expect(find.textContaining('Aricept'), findsOneWidget);
+    expect(find.text('Saat 08:00'), findsOneWidget);
+    expect(find.text('Saat 09:00'), findsNothing);
+    expect(find.text('Saat 18:00'), findsOneWidget);
   });
 
   testWidgets('offline: saving shows an error and can be retried', (tester) async {

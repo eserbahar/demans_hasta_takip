@@ -44,7 +44,8 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - Alt gezinme çubuğu yoktur; gezinme üst çubuktaki ikonlar üzerinden yapılır
 
 ### İlaç Takibi
-- İlaç adı, doz, saat ve zaman dilimi bilgisi
+- İlaçlar sayfası: ilaç başına bir kart, günün tüm saatleriyle; ekleme, tek saati veya ilacı silme (onaylı)
+- İlaç adı, doz ve bir veya daha fazla kesin saat; her saat ayrı verilir ve kaydedilir
 - Verildi / verilmedi durumu, iptal onay mekanizması; iptal edilen doz geçmişte verilmiş görünmez
 - Pencere her açıldığında güncel durum yüklenir; yüklenemezse çift doz riskine karşı pencere açılmaz
 - Silinen ilaç pasifleştirilir (`is_active = false`), geçmişi korunur
@@ -160,6 +161,8 @@ lib/
     account_status_gate.dart         # silinmeyi bekleyen hesap için geri alma ekranı
     account_screen.dart              # Hesabım ve hesap silme
     patient_selection_screen.dart
+    medication_manager_screen.dart   # ilaç listesi
+    medication_form_screen.dart      # ilaç ekleme (birden fazla saat)
     patient_detail_screen.dart       # hasta bilgileri, acil arama
     patient_form_screen.dart         # hasta ekleme ve düzenleme formu
     log_today_screen.dart            # "Bugünü Kaydet" — ana ekran

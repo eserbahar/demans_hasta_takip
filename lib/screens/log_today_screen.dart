@@ -19,6 +19,7 @@ import 'entries/nutrition_entry_dialog.dart';
 import 'entries/urine_entry_dialog.dart';
 import 'entries/vitals_entry_dialog.dart';
 import 'journal_screen.dart';
+import 'medication_manager_screen.dart';
 import 'patient_detail_screen.dart';
 
 const _monthNames = [
@@ -76,7 +77,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     try {
       final rows = await supabase
           .from('medications')
-          .select('id, name, dosage, time_slot, scheduled_time')
+          .select('id, name, dosage, scheduled_time')
           .eq('patient_id', patientId)
           .eq('is_active', true)
           .order('scheduled_time', ascending: true)
@@ -99,19 +100,14 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
       if (mounted) {
         setState(() {
           _medications = rows.map((row) {
-            final scheduledTime = row['scheduled_time'] as String;
-            final dose = latestDose[row['id']];
-            return Medication(
-              id: row['id'] as String,
-              name: row['name'] as String,
-              dosage: row['dosage'] as String,
-              timeSlot: row['time_slot'] as String,
-              plannedTime: scheduledTime.substring(0, 5),
-              isTaken: dose != null,
-              takenTime: dose == null
-                  ? null
-                  : _formatTime(DateTime.parse(dose['logged_at'] as String).toLocal()),
-            );
+            final medication = Medication.fromMap(row);
+            final dose = latestDose[medication.id];
+            if (dose != null) {
+              medication.isTaken = true;
+              medication.takenTime =
+                  _formatTime(DateTime.parse(dose['logged_at'] as String).toLocal());
+            }
+            return medication;
           }).toList();
         });
       }
@@ -252,218 +248,14 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     return null;
   }
 
-  void _showMedicationManagerDialog() {
-    final nameController = TextEditingController();
-    final dosageController = TextEditingController();
-    final timeController = TextEditingController(text: '09:00');
-    String selectedTimeSlot = 'Sabah';
-    final timeSlots = ['Sabah', 'Öğle', 'Akşam', 'Gece'];
-    bool isSaving = false;
-    String? errorMessage;
-
-    showDialog(
-      context: context,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Container(
-                width: MediaQuery.of(context).size.width * 0.85,
-                padding: const EdgeInsets.all(16),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.medication_liquid, color: AppColors.primary),
-                          SizedBox(width: 8),
-                          Text('İlaç Yönetimi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      const Text('Mevcut İlaçlar:',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
-                      const SizedBox(height: 6),
-                      Container(
-                        height: 130,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade300),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: _medications.isEmpty
-                            ? const Center(
-                                child: Text('Tanımlı ilaç yok', style: TextStyle(fontSize: 12, color: Colors.grey)))
-                            : ListView.builder(
-                                shrinkWrap: true,
-                                itemCount: _medications.length,
-                                itemBuilder: (ctx, index) {
-                                  final med = _medications[index];
-                                  return ListTile(
-                                    dense: true,
-                                    title: Text('${med.name} (${med.dosage})',
-                                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                                    subtitle: Text('${med.timeSlot} - ${med.plannedTime}'),
-                                    trailing: IconButton(
-                                      icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                                      onPressed: () async {
-                                        try {
-                                          // Deactivate rather than delete: deleting the row
-                                          // would also delete its medication_logs history.
-                                          await supabase
-                                              .from('medications')
-                                              .update({'is_active': false})
-                                              .eq('id', med.id)
-                                              .timeout(requestTimeout);
-                                          if (mounted) {
-                                            setState(() => _medications.removeWhere((m) => m.id == med.id));
-                                          }
-                                          if (dialogCtx.mounted) setDialogState(() {});
-                                        } catch (error) {
-                                          debugPrint('İlaç silinemedi: $error');
-                                          if (dialogCtx.mounted) {
-                                            ScaffoldMessenger.of(dialogCtx).showSnackBar(
-                                              const SnackBar(
-                                                content: Text('İlaç silinemedi. Lütfen tekrar deneyin.'),
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      },
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
-                      const Divider(height: 24),
-                      const Text('Yeni İlaç Ekle:',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.primary)),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: nameController,
-                        decoration: const InputDecoration(
-                          labelText: 'İlaç Adı',
-                          hintText: 'Örn: Coraspin',
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: dosageController,
-                              decoration: const InputDecoration(
-                                labelText: 'Dozaj',
-                                hintText: 'Örn: 100mg',
-                                border: OutlineInputBorder(),
-                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: timeController,
-                              decoration: const InputDecoration(
-                                labelText: 'Saat',
-                                hintText: 'Örn: 09:00',
-                                border: OutlineInputBorder(),
-                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedTimeSlot,
-                        decoration: const InputDecoration(
-                          labelText: 'Öğün / Zaman',
-                          border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
-                        items: timeSlots.map((slot) => DropdownMenuItem(value: slot, child: Text(slot))).toList(),
-                        onChanged: (val) {
-                          if (val != null) setDialogState(() => selectedTimeSlot = val);
-                        },
-                      ),
-                      if (errorMessage != null) ...[
-                        const SizedBox(height: 12),
-                        Text(errorMessage!, style: const TextStyle(color: Colors.red)),
-                      ],
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(dialogCtx),
-                            child: const Text('Kapat'),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-                            onPressed: isSaving
-                                ? null
-                                : () async {
-                                    final patientId = _patientId;
-                                    final name = nameController.text.trim();
-                                    final dosage = dosageController.text.trim().isEmpty
-                                        ? '1 Doz'
-                                        : dosageController.text.trim();
-                                    final plannedTime = timeController.text.trim().isEmpty
-                                        ? '09:00'
-                                        : timeController.text.trim();
-                                    if (patientId == null) return;
-                                    if (name.isEmpty) {
-                                      setDialogState(() => errorMessage = 'İlaç adı zorunludur.');
-                                      return;
-                                    }
-                                    if (!RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$').hasMatch(plannedTime)) {
-                                      setDialogState(
-                                        () => errorMessage = 'Saat 09:00 biçiminde olmalı.',
-                                      );
-                                      return;
-                                    }
-                                    setDialogState(() {
-                                      isSaving = true;
-                                      errorMessage = null;
-                                    });
-                                    try {
-                                      await supabase.from('medications').insert({
-                                        'patient_id': patientId,
-                                        'name': name,
-                                        'dosage': dosage,
-                                        'time_slot': selectedTimeSlot,
-                                        'scheduled_time': plannedTime,
-                                        'created_by': supabase.auth.currentUser!.id,
-                                      }).timeout(requestTimeout);
-                                      nameController.clear();
-                                      dosageController.clear();
-                                      await _loadMedications();
-                                    } catch (error) {
-                                      errorMessage = saveErrorMessage(error);
-                                    }
-                                    isSaving = false;
-                                    if (dialogCtx.mounted) setDialogState(() {});
-                                  },
-                            child: const Text('İlacı Kaydet'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
+  /// Opens the medication page and returns to the dose dialog afterwards.
+  Future<void> _manageMedications(ActivityCategoryDescriptor descriptor) async {
+    final patientId = _patientId;
+    if (patientId == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => MedicationManagerScreen(patientId: patientId)),
     );
+    if (mounted) await _openCategoryDialog(descriptor);
   }
 
   Future<void> _openCategoryDialog(ActivityCategoryDescriptor descriptor) async {
@@ -492,7 +284,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           medications: _medications,
           onMarkTaken: _markMedicationTaken,
           onCancelTaken: _cancelMedicationTaken,
-          onManageMedications: _showMedicationManagerDialog,
+          onManageMedications: () => _manageMedications(descriptor),
         );
         break;
       case ActivityCategoryId.vitals:

@@ -1,8 +1,10 @@
+/// One planned daily dose. A medicine taken twice a day is two of these.
 class Medication {
   final String id;
   final String name;
   final String dosage;
-  final String timeSlot;
+
+  /// Local time as HH:mm.
   final String plannedTime;
   bool isTaken;
   String? takenTime;
@@ -11,9 +13,32 @@ class Medication {
     required this.id,
     required this.name,
     required this.dosage,
-    required this.timeSlot,
     required this.plannedTime,
     this.isTaken = false,
     this.takenTime,
   });
+
+  factory Medication.fromMap(Map<String, dynamic> map) {
+    return Medication(
+      id: map['id'] as String,
+      name: map['name'] as String,
+      dosage: map['dosage'] as String,
+      plannedTime: (map['scheduled_time'] as String).substring(0, 5),
+    );
+  }
+
+  /// Equal for doses of the same medicine and strength.
+  String get groupKey => keyFor(name, dosage);
+
+  static String keyFor(String name, String dosage) =>
+      '${name.trim().toLowerCase()}|${dosage.toLowerCase().replaceAll(' ', '')}';
+}
+
+/// Value for the legacy `medications.time_slot` column, derived from HH:mm.
+String timeSlotFor(String time) {
+  final hour = int.parse(time.split(':').first);
+  if (hour >= 5 && hour < 11) return 'Sabah';
+  if (hour >= 11 && hour < 17) return 'Öğle';
+  if (hour >= 17 && hour < 21) return 'Akşam';
+  return 'Gece';
 }

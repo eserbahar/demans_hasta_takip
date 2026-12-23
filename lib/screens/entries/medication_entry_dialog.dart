@@ -69,7 +69,7 @@ Future<void> showMedicationEntryDialog(
                     if (medications.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
-                        child: Text('Tanımlı ilaç yok. Aşağıdan ekleyebilirsiniz.',
+                        child: Text('Tanımlı ilaç yok. "İlaçları Yönet" ile ekleyebilirsiniz.',
                             style: TextStyle(color: Colors.grey, fontSize: 13)),
                       ),
                     if (pending.isNotEmpty) ...[
@@ -81,7 +81,7 @@ Future<void> showMedicationEntryDialog(
                             child: ListTile(
                               leading: Icon(Icons.medication, color: descriptor.color),
                               title: Text('${med.name} ${med.dosage}'),
-                              subtitle: Text('${med.timeSlot} - ${med.plannedTime}'),
+                              subtitle: Text('Saat ${med.plannedTime}'),
                               trailing: ElevatedButton(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: descriptor.color,
