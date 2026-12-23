@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'config/app_colors.dart';
 import 'config/auth_errors.dart';
+import 'screens/password_reset_screen.dart';
 import 'screens/patient_selection_screen.dart';
 import 'screens/sign_up_screen.dart';
 
@@ -144,6 +145,14 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _openPasswordReset() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PasswordResetScreen(initialEmail: _emailController.text.trim()),
+      ),
+    );
+  }
+
   void _openSignUp({String? pendingEmail}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => SignUpScreen(pendingEmail: pendingEmail)),
@@ -206,6 +215,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         : const Text('Giriş Yap'),
                   ),
                   const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _isLoading ? null : _openPasswordReset,
+                    child: const Text('Şifremi unuttum'),
+                  ),
                   TextButton(
                     onPressed: _isLoading ? null : _openSignUp,
                     child: const Text('Hesabınız yok mu? Hesap oluşturun'),

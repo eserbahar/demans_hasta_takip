@@ -10,6 +10,7 @@ String authErrorMessage(Object error) {
     'email_not_confirmed' => 'E-posta adresiniz henüz doğrulanmadı.',
     'user_already_exists' || 'email_exists' => alreadyRegisteredMessage,
     'weak_password' => 'Bu şifre çok zayıf. Daha uzun ve tahmin edilmesi zor bir şifre seçin.',
+    'same_password' => 'Yeni şifre eskisinden farklı olmalı.',
     'email_address_invalid' || 'validation_failed' => 'Geçerli bir e-posta adresi girin.',
     'email_address_not_authorized' => 'Bu adrese şu anda doğrulama e-postası gönderilemiyor.',
     'over_email_send_rate_limit' ||

@@ -1,8 +1,9 @@
-// Runs the login and sign-up screens against an in-memory stand-in for the
+// Runs the login, sign-up and password reset screens against an in-memory stand-in for the
 // Supabase auth API.
 import 'dart:convert';
 
 import 'package:demans_1/main.dart';
+import 'package:demans_1/screens/password_reset_screen.dart';
 import 'package:demans_1/screens/patient_selection_screen.dart';
 import 'package:demans_1/screens/sign_up_screen.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,11 @@ class FakeAuth extends http.BaseClient {
           return (403, {'code': 403, 'error_code': 'otp_expired', 'msg': 'Token has expired'});
         }
         return (200, _session('${body['email']}'));
+      case 'user':
+        if (body['password'] == 'eski-sifre') {
+          return (422, {'code': 422, 'error_code': 'same_password', 'msg': 'same password'});
+        }
+        return (200, _user('ayse@example.com'));
       case 'token':
         return (400, {'code': 400, 'error_code': 'email_not_confirmed', 'msg': 'not confirmed'});
       case 'patients':
@@ -219,5 +225,39 @@ void main() {
     await tapText(tester, 'Giriş Yap');
     expect(find.text('Doğrula'), findsOneWidget);
     expect(find.textContaining('ayse@example.com'), findsWidgets);
+  });
+
+  testWidgets('resets the password and uses the code only once', (tester) async {
+    await openLogin(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'E-posta'), 'ayse@example.com');
+    await tapText(tester, 'Şifremi unuttum');
+    await tapText(tester, 'Kod Gönder');
+    expect(backend.sent('recover').single['email'], 'ayse@example.com');
+
+    Future<void> submit(String password) async {
+      await tester.enterText(find.widgetWithText(TextField, 'Şifre (en az 8 karakter)'), password);
+      await tester.enterText(find.widgetWithText(TextField, 'Şifre (tekrar)'), password);
+      await tapText(tester, 'Şifreyi Kaydet');
+    }
+
+    await submit('yeni-sifre');
+    expect(find.textContaining('kodun tamamını'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Kod'), '000000');
+    await submit('yeni-sifre');
+    expect(find.text('Kod hatalı veya süresi dolmuş.'), findsOneWidget);
+    expect(backend.sent('user'), isEmpty);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Kod'), '123456');
+    await submit('eski-sifre');
+    expect(find.textContaining('eskisinden farklı'), findsOneWidget);
+    expect(find.byType(PatientSelectionScreen, skipOffstage: false), findsOneWidget);
+
+    await submit('yeni-sifre');
+    expect(backend.sent('verify'), hasLength(2));
+    expect(backend.sent('verify').last['type'], 'recovery');
+    expect(backend.sent('user').last['password'], 'yeni-sifre');
+    expect(find.byType(PasswordResetScreen), findsNothing);
+    expect(find.byType(PatientSelectionScreen), findsOneWidget);
   });
 }
