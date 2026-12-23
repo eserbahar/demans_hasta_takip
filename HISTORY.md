@@ -119,6 +119,7 @@ supabase/migrations/005_patient_blood_type.sql
 
 **Eklenenler**
 
+- İlaç düzenleme (`update_medication` RPC, tek transaction). `medication_logs` artık verildiği andaki ad, doz ve planlanan saati kendi satırında tutar; ilaç düzenlenince geçmiş değişmez. **`006` migration'ı uygulama yayınlanmadan önce çalıştırılmalıdır**
 - İlaçlar sayfası pop-up'ın yerini aldı. Sabah/Öğle/Akşam/Gece seçimi kaldırıldı; `medications.time_slot` kolonu `not null` olduğu için saatten türetilerek (`timeSlotFor`) doldurulmaya devam eder, uygulama okumaz
 - Tam sayfa hasta formu, Hasta Bilgileri sayfası, düzenleme ve kan grubu
 - "Hasta değiştir" artık köke döner; önceden üstte kalan ikinci liste çıkış yapıldıktan sonra da görünüyordu

@@ -7,7 +7,7 @@ import '../models/medication.dart';
 import 'medication_form_screen.dart';
 
 /// Lists a patient's medications, one card per medicine with all its times,
-/// and lets the user add and remove them.
+/// and lets the user add, edit and remove them.
 class MedicationManagerScreen extends StatefulWidget {
   final String patientId;
 
@@ -59,16 +59,17 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
     _load();
   }
 
-  Future<void> _add() async {
-    final added = await Navigator.of(context).push(
+  Future<void> _openForm([List<Medication> editing = const []]) async {
+    final saved = await Navigator.of(context).push(
       MaterialPageRoute<bool>(
         builder: (_) => MedicationFormScreen(
           patientId: widget.patientId,
           existing: _medications,
+          editing: editing,
         ),
       ),
     );
-    if (added == true && mounted) await _load();
+    if (saved == true && mounted) await _load();
   }
 
   Future<void> _delete(List<Medication> doses) async {
@@ -123,7 +124,7 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
       floatingActionButton: _isLoading || _loadFailed
           ? null
           : FloatingActionButton.extended(
-              onPressed: _add,
+              onPressed: _openForm,
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
@@ -211,6 +212,11 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
                   ),
                 ],
               ),
+            ),
+            IconButton(
+              tooltip: '${first.name} ilacını düzenle',
+              icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+              onPressed: _isDeleting ? null : () => _openForm(doses),
             ),
             IconButton(
               tooltip: '${first.name} ilacını sil',

@@ -9,6 +9,10 @@ class Medication {
   bool isTaken;
   String? takenTime;
 
+  /// Name and dose as recorded when today's dose was given, which can differ
+  /// from the current ones after an edit.
+  String? takenAs;
+
   Medication({
     required this.id,
     required this.name,
@@ -16,6 +20,7 @@ class Medication {
     required this.plannedTime,
     this.isTaken = false,
     this.takenTime,
+    this.takenAs,
   });
 
   factory Medication.fromMap(Map<String, dynamic> map) {
@@ -26,6 +31,8 @@ class Medication {
       plannedTime: (map['scheduled_time'] as String).substring(0, 5),
     );
   }
+
+  String get label => '$name $dosage';
 
   /// Equal for doses of the same medicine and strength.
   String get groupKey => keyFor(name, dosage);

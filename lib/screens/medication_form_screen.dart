@@ -6,24 +6,37 @@ import '../models/medication.dart';
 
 const commonTimes = ['08:00', '12:00', '18:00', '22:00'];
 
-/// Adds a medication at one or more times a day; each time becomes its own
-/// row, given and logged separately. Pops with `true` once saved.
+/// Adds or edits a medication with one or more times a day; each time is its
+/// own row, given and logged separately. Doses already given keep the name and
+/// dose they were recorded with. Pops with `true` once saved.
 class MedicationFormScreen extends StatefulWidget {
   final String patientId;
   final List<Medication> existing;
 
-  const MedicationFormScreen({super.key, required this.patientId, required this.existing});
+  /// All daily doses of the medicine to edit; empty to add a new one.
+  final List<Medication> editing;
+
+  const MedicationFormScreen({
+    super.key,
+    required this.patientId,
+    required this.existing,
+    this.editing = const [],
+  });
 
   @override
   State<MedicationFormScreen> createState() => _MedicationFormScreenState();
 }
 
 class _MedicationFormScreenState extends State<MedicationFormScreen> {
-  final _nameController = TextEditingController();
-  final _dosageController = TextEditingController();
-  final _times = <String>{};
+  late final _nameController = TextEditingController(text: _isEditing ? _editing.first.name : '');
+  late final _dosageController =
+      TextEditingController(text: _isEditing ? _editing.first.dosage : '');
+  late final _times = {for (final dose in _editing) dose.plannedTime};
   bool _isSaving = false;
   String? _errorMessage;
+
+  List<Medication> get _editing => widget.editing;
+  bool get _isEditing => _editing.isNotEmpty;
 
   @override
   void dispose() {
@@ -64,7 +77,9 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
     final key = Medication.keyFor(name, dosage);
     final duplicates = [
       for (final medication in widget.existing)
-        if (medication.groupKey == key && _times.contains(medication.plannedTime))
+        if (!_editing.contains(medication) &&
+            medication.groupKey == key &&
+            _times.contains(medication.plannedTime))
           medication.plannedTime,
     ];
     final validationError = name.isEmpty
@@ -84,6 +99,16 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
       _errorMessage = null;
     });
     try {
+      if (_isEditing) {
+        await supabase.rpc('update_medication', params: {
+          'p_ids': [for (final dose in _editing) dose.id],
+          'p_name': name,
+          'p_dosage': dosage,
+          'p_times': times,
+        }).timeout(requestTimeout);
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
       final userId = supabase.auth.currentUser!.id;
       await supabase.from('medications').insert([
         for (final time in times)
@@ -112,7 +137,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
   Widget build(BuildContext context) {
     final times = {...commonTimes, ..._times}.toList()..sort();
     return Scaffold(
-      appBar: AppBar(title: const Text('İlaç Ekle')),
+      appBar: AppBar(title: Text(_isEditing ? 'İlacı Düzenle' : 'İlaç Ekle')),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -170,6 +195,14 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(_errorMessage!, style: const TextStyle(color: Colors.red)),
                 ),
+              if (_isEditing)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Değişiklik bundan sonraki dozlar için geçerlidir. '
+                    'Daha önce verilen dozlar, verildikleri andaki ad ve dozla kayıtlı kalır.',
+                  ),
+                ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _isSaving ? null : _save,
@@ -180,7 +213,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('İlacı Kaydet'),
+                    : Text(_isEditing ? 'Değişiklikleri Kaydet' : 'İlacı Kaydet'),
               ),
             ],
           ),

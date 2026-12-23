@@ -88,11 +88,11 @@ class _JournalScreenState extends State<JournalScreen> {
     final medDescriptor = activityCategories.firstWhere((d) => d.id == ActivityCategoryId.medication);
     final medRows = await rowsFor(
       'medication_logs',
-      'medication_id, status, rating, notes, logged_at, medications(name, dosage)',
+      'medication_id, status, rating, notes, logged_at, medication_name, dosage',
     );
     result[ActivityCategoryId.medication] = activeDoseLogs(medRows).map((row) {
-      final med = row['medications'] as Map<String, dynamic>?;
-      final title = med != null ? '${med['name']} ${med['dosage']}' : 'İlaç verildi';
+      final name = row['medication_name'] as String?;
+      final title = name != null ? '$name ${row['dosage']}' : 'İlaç verildi';
       return JournalEntry(
         time: DateTime.parse(row['logged_at'] as String).toLocal(),
         title: title,

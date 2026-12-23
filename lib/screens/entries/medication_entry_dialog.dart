@@ -110,7 +110,7 @@ Future<void> showMedicationEntryDialog(
                             child: ListTile(
                               leading: const Icon(Icons.check_circle, color: Colors.green),
                               title: Text(
-                                '${med.name} ${med.dosage}',
+                                med.takenAs ?? med.label,
                                 style: const TextStyle(decoration: TextDecoration.lineThrough),
                               ),
                               subtitle: Text(
@@ -230,7 +230,7 @@ Future<bool?> _showCancelConfirmation(BuildContext context, Medication medicatio
           ],
         ),
         content: Text(
-          '${medication.name} (${medication.dosage}) ilacı verildi olarak işaretlenmişti.\n\n'
+          '${medication.takenAs ?? medication.label} verildi olarak işaretlenmişti.\n\n'
           'Bu kaydı iptal edip verilmedi olarak değiştirmek istediğinize emin misiniz?',
         ),
         actions: [

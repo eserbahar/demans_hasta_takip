@@ -44,7 +44,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - Alt gezinme çubuğu yoktur; gezinme üst çubuktaki ikonlar üzerinden yapılır
 
 ### İlaç Takibi
-- İlaçlar sayfası: ilaç başına bir kart, günün tüm saatleriyle; ekleme, tek saati veya ilacı silme (onaylı)
+- İlaçlar sayfası: ilaç başına bir kart, günün tüm saatleriyle; ekleme, düzenleme, tek saati veya ilacı silme (onaylı)
 - İlaç adı, doz ve bir veya daha fazla kesin saat; her saat ayrı verilir ve kaydedilir
 - Verildi / verilmedi durumu, iptal onay mekanizması; iptal edilen doz geçmişte verilmiş görünmez
 - Pencere her açıldığında güncel durum yüklenir; yüklenemezse çift doz riskine karşı pencere açılmaz
@@ -183,6 +183,7 @@ supabase/
     003_lock_user_roles.sql          # kullanıcı kendi rolünü seçemez/değiştiremez
     004_account_deletion.sql         # hesap kapatma, geri alma ve 30 gün sonra kalıcı silme
     005_patient_blood_type.sql       # hasta kan grubu
+    006_medication_log_snapshot.sql  # verilen dozun o anki ad/doz/saati, ilaç düzenleme
   templates/                         # Auth e-posta şablonları (dashboard'a elle yapıştırılır)
 
 test/

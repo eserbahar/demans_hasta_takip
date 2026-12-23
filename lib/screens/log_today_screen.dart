@@ -86,7 +86,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
       final now = DateTime.now();
       final logs = await supabase
           .from('medication_logs')
-          .select('medication_id, status, logged_at')
+          .select('medication_id, status, logged_at, medication_name, dosage')
           .eq('patient_id', patientId)
           .gte('logged_at', DateTime(now.year, now.month, now.day).toUtc().toIso8601String())
           .lt('logged_at', DateTime(now.year, now.month, now.day + 1).toUtc().toIso8601String())
@@ -104,6 +104,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
             final dose = latestDose[medication.id];
             if (dose != null) {
               medication.isTaken = true;
+              medication.takenAs = '${dose['medication_name']} ${dose['dosage']}';
               medication.takenTime =
                   _formatTime(DateTime.parse(dose['logged_at'] as String).toLocal());
             }
@@ -233,6 +234,10 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
       await supabase.from('medication_logs').insert({
         'patient_id': patientId,
         'medication_id': medication.id,
+        // The record keeps what the caregiver saw, whatever is edited later.
+        'medication_name': medication.name,
+        'dosage': medication.dosage,
+        'planned_time': medication.plannedTime,
         'status': status,
         'rating': rating,
         'notes': notes,
@@ -244,6 +249,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
     }
     medication.isTaken = status == 'taken';
     medication.takenTime = medication.isTaken ? _formatTime(loggedAt) : null;
+    medication.takenAs = medication.isTaken ? medication.label : null;
     _loadTodayCategoryStatus();
     return null;
   }

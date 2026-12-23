@@ -71,6 +71,17 @@ class FakeSupabase extends http.BaseClient {
   Object? _handle(http.BaseRequest request, String body) {
     if (request.url.pathSegments.first == 'auth') return _session();
     final table = request.url.pathSegments.last;
+    if (table == 'update_medication') {
+      // Only what the test needs; the real function is plain SQL (006).
+      final params = jsonDecode(body) as Map<String, dynamic>;
+      final edited = rows('medications').where((m) => (params['p_ids'] as List).contains(m['id']));
+      for (final (i, row) in edited.indexed) {
+        row['name'] = params['p_name'];
+        row['dosage'] = params['p_dosage'];
+        row['scheduled_time'] = '${(params['p_times'] as List)[i]}:00';
+      }
+      return null;
+    }
     final query = request.url.queryParametersAll;
     final matching = rows(table).where((row) => _matches(row, query)).toList();
 
@@ -104,9 +115,6 @@ class FakeSupabase extends http.BaseClient {
           for (final row in matching)
             {
               for (final column in columns) column: row[column],
-              if (select.contains('medications('))
-                'medications':
-                    rows('medications').firstWhere((m) => m['id'] == row['medication_id']),
             },
         ];
     }
@@ -330,6 +338,40 @@ void main() {
     expect(find.text('Saat 08:00'), findsOneWidget);
     expect(find.text('Saat 09:00'), findsNothing);
     expect(find.text('Saat 18:00'), findsOneWidget);
+  });
+
+  testWidgets('editing a medication leaves given doses as they were', (tester) async {
+    await openPatient(tester);
+    await tap(tester, 'İlaç');
+    await tap(tester, 'Ver');
+    await tap(tester, 'Verildi Olarak Kaydet');
+    expect(backend.rows('medication_logs').single['dosage'], '100mg');
+
+    await tap(tester, 'İlaçları Yönet');
+    await tester.tap(find.byTooltip('Coraspin ilacını düzenle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Doz'), '300mg');
+    await tap(tester, 'Değişiklikleri Kaydet');
+    expect(find.text('300mg'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Given today with the old dose, and still shown that way.
+    expect(find.text('Coraspin 100mg'), findsOneWidget);
+    await tap(tester, 'İptal Et');
+    await tap(tester, 'Evet, İptal Et');
+    expect(find.text('Coraspin 300mg'), findsOneWidget);
+    await tap(tester, 'Ver');
+    await tap(tester, 'Verildi Olarak Kaydet');
+    expect(
+      [for (final log in backend.rows('medication_logs')) log['dosage']],
+      ['100mg', '300mg', '300mg'],
+    );
+    // The history reads the stored dose, not the current one.
+    backend.rows('medications').single['dosage'] = '500mg';
+    await openHistory(tester);
+    expect(find.textContaining('300mg'), findsWidgets);
+    expect(find.textContaining('500mg'), findsNothing);
   });
 
   testWidgets('offline: saving shows an error and can be retried', (tester) async {
