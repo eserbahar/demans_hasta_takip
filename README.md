@@ -185,6 +185,7 @@ supabase/
     005_patient_blood_type.sql       # hasta kan grubu
     006_medication_log_snapshot.sql  # verilen dozun o anki ad/doz/saati, ilaç düzenleme
     007_medication_meal_timing.sql   # aç/tok karnına bilgisi
+    008_function_permissions.sql     # fonksiyon ve anon yetkilerini daraltır
   templates/                         # Auth e-posta şablonları (dashboard'a elle yapıştırılır)
 
 test/
