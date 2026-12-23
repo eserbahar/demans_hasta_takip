@@ -40,7 +40,9 @@ class FluidEntry {
 
 class UrineEntry {
   final String id;
-  final int amountMl;
+
+  /// Only in entries from before the app stopped asking for it.
+  final int? amountMl;
   final String status;
   final int? rating;
   final String? notes;
@@ -48,7 +50,7 @@ class UrineEntry {
 
   const UrineEntry({
     required this.id,
-    required this.amountMl,
+    this.amountMl,
     required this.status,
     this.rating,
     this.notes,
@@ -58,7 +60,7 @@ class UrineEntry {
   factory UrineEntry.fromMap(Map<String, dynamic> map) {
     return UrineEntry(
       id: map['id'] as String,
-      amountMl: map['amount_ml'] as int,
+      amountMl: map['amount_ml'] as int?,
       status: map['status'] as String,
       rating: map['rating'] as int?,
       notes: map['notes'] as String?,

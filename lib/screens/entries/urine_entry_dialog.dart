@@ -11,7 +11,6 @@ Future<void> showUrineEntryDialog(
 }) {
   const color = Color(0xFFB06A1E);
   const statuses = ['Normal', 'Az / Koyu', 'Bol / Berrak', 'Damla Damla', 'Sıkıştırma / Kaçırma'];
-  final amountController = TextEditingController();
   String? status;
 
   return showEntryDialog(
@@ -22,15 +21,9 @@ Future<void> showUrineEntryDialog(
     saveLabel: 'Ekle',
     onSaved: onSaved,
     validate: () => {
-      'amount': ?AmountField.validate(amountController),
       if (status == null) 'status': 'İdrar durumunu seçin.',
     },
     fields: (form) => [
-      AmountField(
-        controller: amountController,
-        error: form.errorOf('amount'),
-        onChanged: () => form.update(() {}),
-      ),
       ChoiceField<String>(
         label: 'İdrar durumu',
         isRequired: true,
@@ -46,7 +39,7 @@ Future<void> showUrineEntryDialog(
       patientId: patientId,
       rating: rating,
       notes: notes,
-      values: {'amount_ml': AmountField.parse(amountController), 'status': status},
+      values: {'status': status},
     ),
   );
 }

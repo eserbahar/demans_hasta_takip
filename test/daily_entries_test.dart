@@ -265,7 +265,7 @@ void main() {
     for (final (label, choices, button) in [
       ('Beslenme', ['Öğle'], 'Kaydet'),
       ('Sıvı Alımı', ['Çay', '150 ml'], 'Ekle'),
-      ('İdrar Çıkışı', ['150 ml', 'Normal'], 'Ekle'),
+      ('İdrar Çıkışı', ['Normal'], 'Ekle'),
       ('Dışkılama', ['Yumuşak'], 'Kaydet'),
       ('Fiziksel Aktivite', <String>[], 'Kaydet'),
       ('Zihinsel Aktivite', <String>[], 'Kaydet'),
@@ -283,8 +283,13 @@ void main() {
     expect(backend.rows('nutrition_entries').single['meal_type'], 'Öğle');
     expect(backend.rows('nutrition_entries').single['portion_percent'], isNull);
     expect(backend.rows('fluid_entries').single['type'], 'Çay');
-    expect(backend.rows('urine_entries').single['amount_ml'], 150);
+    expect(backend.rows('urine_entries').single['status'], 'Normal');
+    // Entries from older versions keep their amount in the history.
+    backend.rows('urine_entries').add({...backend.rows('urine_entries').single, 'amount_ml': 150});
     expect(backend.rows('bowel_entries').single['consistency'], 'Yumuşak');
+    await openHistory(tester);
+    expect(find.text('Normal'), findsOneWidget);
+    expect(find.text('Normal · 150 ml'), findsOneWidget);
   });
 
   testWidgets('missing required fields are marked and nothing is saved', (tester) async {
@@ -293,7 +298,7 @@ void main() {
     for (final (label, button, table, errors) in [
       ('Beslenme', 'Kaydet', 'nutrition_entries', ['Öğün seçin.']),
       ('Sıvı Alımı', 'Ekle', 'fluid_entries', ['İçecek türünü seçin.', 'Miktarı girin veya seçin.']),
-      ('İdrar Çıkışı', 'Ekle', 'urine_entries', ['Miktarı girin veya seçin.', 'İdrar durumunu seçin.']),
+      ('İdrar Çıkışı', 'Ekle', 'urine_entries', ['İdrar durumunu seçin.']),
       ('Dışkılama', 'Kaydet', 'bowel_entries', ['Kıvam seçin.']),
       ('Sosyal Aktivite', 'Kaydet', 'activity_entries', <String>[]),
       ('Ateş/Nabız/Tansiyon', 'Kaydet', 'vitals_entries', ['En az bir ölçüm (ateş, nabız veya tansiyon) girin.']),
@@ -759,7 +764,7 @@ void main() {
           row(day, hour, {'medication_id': 'm1', 'status': status}),
       ],
       'fluid_entries': [row(21, 8, {'amount_ml': 1000}), row(23, 8, {'amount_ml': 200})],
-      'urine_entries': [row(23, 8, {'amount_ml': 300})],
+      'urine_entries': [row(23, 8, {'amount_ml': 300}), row(23, 12, {})],
       'bowel_entries': [],
       'nutrition_entries': [
         row(22, 8, {'portion_percent': 100}),
@@ -778,7 +783,7 @@ void main() {
     // The cancellation on the 22nd leaves the earlier days alone.
     expect(entries(ActivityCategoryId.medication), [1, 0, 0, 0, 1, 0, 0]);
     expect(overview.trends[ActivityCategoryId.fluid]!.dailyAverage, 1000);
-    expect(overview.trends[ActivityCategoryId.urine]!.dailyAverage, 300);
+    expect(overview.trends[ActivityCategoryId.urine]!.dailyAverage, 2);
     expect(overview.trends[ActivityCategoryId.nutrition]!.days[5].average, 75);
     expect(entries(ActivityCategoryId.physical), [0, 0, 0, 1, 0, 0, 0]);
     expect(overview.trends[ActivityCategoryId.physical]!.days[3].total, isNull);

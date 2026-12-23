@@ -134,9 +134,11 @@ class _JournalScreenState extends State<JournalScreen> {
     final urineDescriptor = activityCategories.firstWhere((d) => d.id == ActivityCategoryId.urine);
     final urineRows = await rowsFor('urine_entries', 'amount_ml, status, rating, notes, logged_at');
     result[ActivityCategoryId.urine] = urineRows.map((row) {
+      // Older entries still have an amount.
+      final amount = row['amount_ml'] as int?;
       return JournalEntry(
         time: DateTime.parse(row['logged_at'] as String).toLocal(),
-        title: 'İdrar Çıkışı (${row['status']}) - ${row['amount_ml']} ml',
+        title: [row['status'] as String, if (amount != null) '$amount ml'].join(' · '),
         rating: row['rating'] as int?,
         notes: row['notes'] as String?,
         categoryId: ActivityCategoryId.urine,

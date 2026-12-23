@@ -48,8 +48,8 @@ OverviewSection _dailySection(Overview overview, ActivityCategoryDescriptor desc
   final isPortion = descriptor.id == ActivityCategoryId.nutrition;
   final (unit, noAmount) = switch (descriptor.id) {
     ActivityCategoryId.medication => ('doz', ''),
-    ActivityCategoryId.fluid || ActivityCategoryId.urine => ('ml', ''),
-    ActivityCategoryId.bowel => ('kez', ''),
+    ActivityCategoryId.fluid => ('ml', ''),
+    ActivityCategoryId.urine || ActivityCategoryId.bowel => ('kez', ''),
     ActivityCategoryId.nutrition => ('', 'porsiyon girilmemiş'),
     _ => ('dk', 'süre girilmemiş'),
   };
@@ -68,7 +68,7 @@ OverviewSection _dailySection(Overview overview, ActivityCategoryDescriptor desc
           ActivityCategoryId.medication ||
           ActivityCategoryId.fluid ||
           ActivityCategoryId.urine =>
-            'Günde ortalama ${amount(trend.dailyAverage!, decimals: unit == 'doz' ? 1 : 0)}',
+            'Günde ortalama ${amount(trend.dailyAverage!, decimals: unit == 'ml' ? 0 : 1)}',
           ActivityCategoryId.bowel =>
             'Toplam ${amount(totals.reduce((a, b) => a + b))}, son: ${shortDate(lastDay)}',
           _ => 'Toplam ${amount(totals.reduce((a, b) => a + b))}',

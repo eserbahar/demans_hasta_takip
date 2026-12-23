@@ -119,6 +119,7 @@ supabase/migrations/005_patient_blood_type.sql
 
 **Eklenenler**
 
+- İdrar girişinden miktar kaldırıldı; genel bakış ve PDF günlük sayıyı (kez) gösterir. Eski kayıtların miktarı günlükte görünmeye devam eder. **`009` migration'ı yayından önce çalıştırılmalıdır**
 - Formlar: zorunlu alanlar kırmızı `*` ile işaretli, eksik alan yerinde kırmızı gösterilir. Yıldız, öğün, içecek, miktar, kıvam ve idrar durumu artık hazır seçili gelmez; hiç gözlemlenmemiş değerler kaydedilmesin diye. Günlük girişler ortak `showEntryDialog` ve `lib/widgets/form_fields.dart` bileşenlerini kullanır
 - Tansiyon girişi: ortak "Tansiyon (mmHg)" başlığı altında "Büyük / Küçük" alanları (eski etiket telefonda kesiliyordu); ters girilen değerler reddedilir
 - Genel bakış PDF olarak paylaşılabilir (`pdf`, `printing`): hasta bilgisi, güncel ilaçlar, ekrandakiyle aynı grafikler (`OverviewSection`) ve gün gün değer tablosu. Cihazda oluşturulur, sunucuya gönderilmez. Türkçe harfler için Roboto `assets/fonts/` altındadır

@@ -111,7 +111,7 @@ class Overview {
       addAll(ActivityCategoryId.medication, activeDoseLogs(rows), (_) => 1);
     }
     addAll(ActivityCategoryId.fluid, tables['fluid_entries']!, (row) => row['amount_ml'] as num);
-    addAll(ActivityCategoryId.urine, tables['urine_entries']!, (row) => row['amount_ml'] as num);
+    addAll(ActivityCategoryId.urine, tables['urine_entries']!, (_) => 1);
     addAll(ActivityCategoryId.bowel, tables['bowel_entries']!, (_) => 1);
     addAll(
       ActivityCategoryId.nutrition,

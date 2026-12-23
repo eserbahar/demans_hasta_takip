@@ -18,7 +18,7 @@ const _tables = {
   'vitals_entries': 'rating, temperature_c, pulse_bpm, bp_systolic, bp_diastolic, logged_at',
   'nutrition_entries': 'rating, portion_percent, logged_at',
   'fluid_entries': 'amount_ml, rating, logged_at',
-  'urine_entries': 'amount_ml, rating, logged_at',
+  'urine_entries': 'rating, logged_at',
   'bowel_entries': 'rating, logged_at',
   'activity_entries': 'category, rating, duration_minutes, logged_at',
 };

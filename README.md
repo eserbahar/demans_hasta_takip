@@ -12,7 +12,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 
 - Hasta profili: ad, doğum tarihi, yaş, kan grubu, kronik durumlar, acil iletişim, bakıcı adı, notlar
 - **9 kategorili günlük takip**: İlaç, Beslenme, Sıvı Alımı, İdrar Çıkışı, Dışkılama, Fiziksel Aktivite, Zihinsel Aktivite, Sosyal Aktivite, Ateş/Nabız/Tansiyon
-- Her kategori için 1-5 yıldız puanlama + isteğe bağlı not; İlaç/Sıvı/İdrar ayrıca kendi klinik alanlarını (doz durumu, ml miktarı, idrar durumu) korur
+- Her kategori için 1-5 yıldız puanlama + isteğe bağlı not; İlaç/Sıvı/İdrar ayrıca kendi klinik alanlarını (doz durumu, sıvı miktarı, idrar durumu) korur
 - "Bugünü Kaydet" ekranı: 3x3 kategori grid'i, her kutu o gün için kayıt yoksa boş/hatırlatma durumunda, kayıt varsa dolu yıldız + detay gösterir
 - Günlük olarak sıfırlanan "bugün" durumu, tüm geçmiş kalıcı olarak saklanır (tarih bazlı sorgu, silme/üzerine yazma yok)
 - Günlük (Günlük sekmesi): tüm 9 kategori için gerçek Supabase verisiyle geçmiş listesi, sayfa yenilense bile kaybolmaz
@@ -52,7 +52,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - Yıldız puanı + not ile birlikte kaydedilir
 
 ### Sıvı, İdrar, Beslenme, Dışkılama, Aktivite, Vital Bulgular
-- Sıvı ve idrar mevcut ml bazlı girişlerini korur, üzerine yıldız + not eklenmiştir
+- Sıvı ml olarak girilir; idrarda miktar sorulmaz, yalnızca durum seçilir
 - Beslenme: öğün tipi + porsiyon yüzdesi + yıldız + not
 - Dışkılama: kıvam + yıldız + not
 - Fiziksel/Zihinsel/Sosyal Aktivite: süre + yıldız + not (tek ortak tablo, kategoriye göre ayrılır)
@@ -188,6 +188,7 @@ supabase/
     006_medication_log_snapshot.sql  # verilen dozun o anki ad/doz/saati, ilaç düzenleme
     007_medication_meal_timing.sql   # aç/tok karnına bilgisi
     008_function_permissions.sql     # fonksiyon ve anon yetkilerini daraltır
+    009_optional_urine_amount.sql    # idrar miktarı artık zorunlu değil
   templates/                         # Auth e-posta şablonları (dashboard'a elle yapıştırılır)
 
 test/

@@ -118,7 +118,7 @@ Future<Uint8List> buildOverviewPdf({
         _table(
           const [
             'Tarih', 'İlaç\n(doz)', 'Tansiyon', 'Nabız', 'Ateş\n(°C)', 'Porsiyon\n(%)',
-            'Sıvı\n(ml)', 'İdrar\n(ml)', 'Dışkı\n(kez)', 'Aktivite\n(dk)',
+            'Sıvı\n(ml)', 'İdrar\n(kez)', 'Dışkı\n(kez)', 'Aktivite\n(dk)',
           ],
           _dayRows(overview),
           fontSize: 8,
