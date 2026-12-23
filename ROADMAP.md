@@ -284,6 +284,10 @@ Tamamlanan temel işler:
 - `lib/main.dart` feature-bazlı klasörlere ayrıldı (`lib/config`, `lib/models`, `lib/widgets`, `lib/screens`, `lib/screens/entries`).
 - `supabase/migrations/002_activity_tracking.sql` ile 4 yeni tablo (`nutrition_entries`, `bowel_entries`, `activity_entries`, `vitals_entries`) ve mevcut 3 tabloya (`medication_logs`, `fluid_entries`, `urine_entries`) `rating` kolonu eklendi.
 
+- Hesap oluşturma ve şifre yenileme (e-posta koduyla) eklendi; kullanıcı rolleri veritabanında kilitlendi (`003_lock_user_roles.sql`).
+- İlaç durumu, bağlantı hataları ve çift kayıt sorunları düzeltildi; widget testleri eklendi.
+- iOS sürümü Codemagic ile TestFlight'a yükleniyor.
+
 Importance: 5 / 5
 Complexity: 4 / 5
 
@@ -351,14 +355,18 @@ Bu plan, uygulanabilir ve güvenli bir hasta bakım takip sistemi kurmak için g
 
 ## 8. Bir Sonraki Teknik Adımlar
 
+**App Store yayınından önce:** uygulama içinden hesap silme, "doktorunuza danışın" uyarısı, gizlilik politikasına saklama süresi ve onay geri çekme, kendi alan adıyla e-posta servisi, KVKK/GDPR değerlendirmesi.
+
+**Sonrasında:** günlük girişleri düzeltme/silme, ilaç hatırlatıcıları, hastayı bakıcılar arasında paylaşma ve aşağıdaki maddeler.
+
 1. 9 kategorinin giriş formu alanlarını kesinleştirmek (şu anki alanlar taslak/placeholder).
-2. Raporlar ekranını tasarlamak ve üst çubuktaki "Geçmiş/Raporlar" ikonunu buna bağlamak.
-3. PDF dışa aktarma ve "Doktorla paylaş" özelliklerini gerçek işlevle bağlamak.
+2. Raporlar ekranını tasarlamak.
+3. PDF dışa aktarma ve "Doktorla paylaş" özelliklerini eklemek.
 4. Eski sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" uyarısı ve hasta profili düzenleme ekranının bu tasarımda nasıl (ve nereye) geri ekleneceğine karar vermek.
 5. Günlük notlar için Flutter CRUD ekranı eklemek.
 6. `patient_access` yönetimini doktor/admin akışına bağlamak.
 7. Supabase RLS testlerini gerçek kullanıcı rolleriyle doğrulamak — özellikle 4 yeni tablo (`nutrition_entries`, `bowel_entries`, `activity_entries`, `vitals_entries`).
-8. Widget, unit ve integration testleri eklemek.
+8. Integration testleri eklemek (widget ve unit testleri başladı).
 9. Bildirim özelliklerine geçmek.
 
 ## 9. 9 Kategorili Günlük Takip Yeniden Tasarımı
@@ -369,7 +377,7 @@ Bakıcıların günlük bakımı tek bir tutarlı akışla kaydetmesi için uygu
 - **Puanlama**: Her kategori 1-5 yıldız ile "ne kadar iyi geçti" şeklinde puanlanır (5 = çok iyi, 1 = reddetti/çok kötü). Vital bulgular da dahil tüm kategoriler yıldız alır; İlaç/Sıvı/İdrar ayrıca kendi klinik alanlarını (doz durumu, ml, idrar durumu) korumaya devam eder — yıldız ve not bunlara ek olarak eklenmiştir, mevcut veriler kaybolmamıştır.
 - **"Bugünü Kaydet" ekranı**: Hasta seçildikten sonra açılan tek ana ekran. 3x3'lük kategori grid'i (sabit sıra: İlaç, Ateş/Nabız/Tansiyon, Beslenme / Sıvı Alımı, İdrar Çıkışı, Dışkılama / Fiziksel, Zihinsel, Sosyal Aktivite), her kutu o gün kayıt yoksa boş+hatırlatma metni, kayıt varsa dolu yıldız+detay gösterir. Kutuya dokununca ilgili kategori giriş penceresi açılır.
 - **Zaman damgası/sıfırlama**: Her kayıt gerçek `logged_at` zaman damgası taşır, hiçbir kayıt silinmez/üzerine yazılmaz. "Bugün" durumu salt okunur bir tarih filtresidir — gece yarısı otomatik olarak sıfırlanmış görünür, ayrı bir sıfırlama mantığı yoktur.
-- **Alt gezinme çubuğu kaldırıldı**: Eski "Ana Sayfa / Günlük / Ekle / Raporlar" sekmeleri yerine üst çubukta 3 ikon (Geçmiş/Raporlar, PDF dışa aktar, Doktorla paylaş) var; bu ikonlar şimdilik büyük ölçüde yer tutucu.
+- **Alt gezinme çubuğu kaldırıldı**: Eski "Ana Sayfa / Günlük / Ekle / Raporlar" sekmeleri yerine üst çubukta geçmiş ve hasta değiştirme ikonları var; yer tutucu PDF ve "Doktorla paylaş" ikonları App Store hazırlığında kaldırıldı.
 - **Görsel tasarım**: Sıcak krem arka plan (`#F6F2EA`), koyu ada yeşili vurgu rengi (`#2F6F5E`), Fraunces (başlık) + Figtree (gövde) yazı tipleri, her kategori için ayrı bir vurgu rengi. Tasarım önce bir HTML mockup (Artifact) üzerinde kullanıcıyla birlikte defalarca yinelenip onaylandı, sonra gerçek Flutter koduna geçirildi. Tam renk paleti, kategori/ikon eşlemesi ve mockup linki için bkz. [DESIGN.md](DESIGN.md).
 - **Bilinçli kapsam dışı bırakmalar**: Eski Ana Sayfa'daki sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı ve hasta profili düzenleme penceresinin bu tasarımda karşılığı yok; ayrı bir takip konusu olarak bekliyor. Raporlar ekranı de henüz yapılmadı.
 - **Yayına alma sonrası düzeltmeler**: İlk redesign push'undan sonra GitHub Pages'te canlı test edilince iki hata bulundu ve ayrı bir commit'te düzeltildi — AppBar'ların beyaz kalması (tema eksikliği) ve kategori grid'inin bazı ekran boyutlarında sığmaması (`childAspectRatio` yerine sabit `mainAxisExtent`'e geçildi). Detaylar [HISTORY.md](HISTORY.md)'de.

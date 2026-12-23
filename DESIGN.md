@@ -52,11 +52,17 @@ Bu sıra hem "Bugünü Kaydet" grid'inde hem de Günlük ekranındaki bölüm s�
 - Dolu durumda: yıldızlar kategori rengiyle dolar, metin kaybolur, yerine gerçek detay (ör. "+200 ml Su", "38.5°C") gelir.
 - "Bugün" durumu tamamen okuma-zamanı bir tarih filtresidir (`logged_at` bugünün `[00:00, yarın 00:00)` aralığında mı) — ayrı bir sıfırlama mantığı yoktur, gece yarısı otomatik olarak sıfırlanmış görünür. Hiçbir kayıt silinmez/üzerine yazılmaz.
 
+## Hesap Ekranları ve E-postalar
+
+- Giriş, hesap oluşturma ve şifre yenileme ekranları tek sütun, en fazla 420 px genişliktedir; ortak parçalar [lib/widgets/auth_form.dart](lib/widgets/auth_form.dart) içindedir.
+- Doğrulama bağlantıyla değil, e-postadaki kodla yapılır (büyük, ortalanmış kod alanı).
+- E-posta şablonları ([supabase/templates](supabase/templates)) aynı paleti kullanır: krem arka plan, yeşil başlık, beyaz kart, `#EAF2EE` kod kutusu.
+
 ## Ekran Yerleşimi
 
-- **Bugünü Kaydet**: uygulamanın tek ana/karşılama ekranı (ayrı bir "Ana Sayfa" yoktur). Üst çubukta hasta adı (başlık) + tarih (alt başlık) + 3 ikon (Geçmiş/Raporlar, PDF dışa aktar, Doktorla paylaş — şimdilik "Yakında"). Alt gezinme çubuğu yoktur.
-- 3x3 kategori grid'i: her kutu **sabit yükseklikte** (`mainAxisExtent`, `childAspectRatio` DEĞİL — bkz. [HISTORY.md](HISTORY.md) "Önemli uygulama notları"), iki gruba ayrılır:
-  - **Üst grup** (dikey ortalanmış): ikon (56px tonlanmış daire) + kategori adı (kalın, 2 satıra kadar).
+- **Bugünü Kaydet**: uygulamanın tek ana/karşılama ekranı (ayrı bir "Ana Sayfa" yoktur). Üst çubukta hasta adı (başlık) + tarih (alt başlık) + geçmiş ve hasta değiştirme ikonları. Alt gezinme çubuğu yoktur.
+- 3x3 kategori grid'i: her kutu **aynı yükseklikte** (`mainAxisExtent`: ekranı dolduracak şekilde 190-300 px, `childAspectRatio` DEĞİL — bkz. [HISTORY.md](HISTORY.md) "Önemli uygulama notları"), iki gruba ayrılır:
+  - **Üst grup** (dikey ortalanmış): ikon (56-70px tonlanmış daire, kutuyla ölçeklenir) + kategori adı (kalın, 2 satıra kadar).
   - **Alt grup** (kutunun altına sabitlenmiş): yıldız satırı + durum metni.
 - **Günlük**: aynı üst çubuk deseni + tarih seçici; 9 kategori bölümü aynı sırada, her biri gerçek Supabase verisiyle (yıldız + detay + not) veya "Bu kategoride bugün için kayıt yok." boş durumuyla.
 - **Kayıt Ekle** diyalogları: her kategori için ayrı bir dosya (`lib/screens/entries/*.dart`), ortak desen: yıldız girişi + kategoriye özel alan(lar) + not + Kaydet/İptal. **Bu alanların kesin içeriği henüz taslak** — kullanıcı ayrıca belirleyecek.

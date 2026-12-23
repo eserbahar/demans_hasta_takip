@@ -18,11 +18,15 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - Günlük (Günlük sekmesi): tüm 9 kategori için gerçek Supabase verisiyle geçmiş listesi, sayfa yenilense bile kaybolmaz
 - Flutter Material 3 + özel tema (Fraunces/Figtree yazı tipleri, sıcak renk paleti — `google_fonts` paketi ile)
 - Supabase Auth ile e-posta/şifre girişi
+- **Hesap oluşturma**: e-postayla gelen kodla doğrulama, gizlilik/sağlık verisi onayı
+- **Şifre yenileme**: e-postayla gelen kod + yeni şifre; diğer cihazlardaki oturumlar kapatılır
+- Bağlantı sorunlarında tüm ekranlarda hata mesajı ve tekrar deneme (sonsuz yükleme yok); formlar çift kaydı engeller
+- iOS sürümü Codemagic ile derlenip TestFlight'a yüklenir
 - Supabase PostgreSQL bağlantısı ve RLS tabanlı erişim
 - Hasta listesi, hasta seçimi ve hasta değiştirme akışı
 - Hasta ekleme ve otomatik `patient_access` kaydı
 - İlaçların seçilen hastaya göre Supabase'ten yüklenmesi
-- İlaç ekleme ve ilaç veriliş/iptal loglarının merkezi kaydı
+- İlaç ekleme/silme ve ilaç veriliş/iptal loglarının merkezi kaydı; verilen dozlar hasta yeniden açıldığında da "Verildi" görünür
 
 ## Özellikler
 
@@ -33,12 +37,15 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 ### Bugünü Kaydet (Ana Ekran)
 - 9 kategori kutusu (tile), sabit sırada: İlaç, Ateş/Nabız/Tansiyon, Beslenme / Sıvı Alımı, İdrar Çıkışı, Dışkılama / Fiziksel, Zihinsel, Sosyal Aktivite
 - Her kutuya dokununca ilgili kategorinin giriş penceresi açılır (yıldız + nota ek olarak kategoriye özel alanlar — bu alanlar henüz taslak/placeholder, kesinleşmiş tasarım değildir)
-- Üst çubukta hasta adı, tarih ve 3 ikon: Geçmiş/Raporlar, PDF dışa aktar, Doktorla paylaş (şimdilik "Yakında" durumunda, ileride bağlanacak)
+- Kutular telefon ekranını dolduracak şekilde büyür; küçük ekranlarda en az 190 px kalır ve ekran kaydırılır
+- Üst çubukta hasta adı, tarih, Günlük (geçmiş) ve hasta değiştirme ikonları
 - Alt gezinme çubuğu yoktur; gezinme üst çubuktaki ikonlar üzerinden yapılır
 
 ### İlaç Takibi
 - İlaç adı, doz, saat ve zaman dilimi bilgisi
-- Verildi / verilmedi durumu, iptal onay mekanizması
+- Verildi / verilmedi durumu, iptal onay mekanizması; iptal edilen doz geçmişte verilmiş görünmez
+- Pencere her açıldığında güncel durum yüklenir; yüklenemezse çift doz riskine karşı pencere açılmaz
+- Silinen ilaç pasifleştirilir (`is_active = false`), geçmişi korunur
 - Yıldız puanı + not ile birlikte kaydedilir
 
 ### Sıvı, İdrar, Beslenme, Dışkılama, Aktivite, Vital Bulgular
@@ -46,7 +53,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - Beslenme: öğün tipi + porsiyon yüzdesi + yıldız + not
 - Dışkılama: kıvam + yıldız + not
 - Fiziksel/Zihinsel/Sosyal Aktivite: süre + yıldız + not (tek ortak tablo, kategoriye göre ayrılır)
-- Ateş/Nabız/Tansiyon: sıcaklık/nabız/tansiyon (en az biri zorunlu) + yıldız + not
+- Ateş/Nabız/Tansiyon: sıcaklık/nabız/tansiyon (en az biri zorunlu) + yıldız + not; aralık dışı değer ve tek girilen tansiyon kabul edilmez
 
 > Not: Eski "Ana Sayfa" ekranındaki sıvı/idrar hedef ayarı, ilerleme çubukları ve "SIVI ALARMI" uyarı banner'ı bu tasarımda henüz karşılığı olmadığı için kaldırılmıştır; istenirse ayrı bir ekran olarak geri eklenebilir.
 
@@ -87,6 +94,37 @@ https://eserbahar.github.io/demans_hasta_takip/
 
 Supabase Auth kullanıldığı için bu domaini Supabase Authentication URL Configuration bölümündeki redirect allow list'e ekleyin.
 
+## Supabase Auth Kurulumu
+
+1. **Authentication → Sign In / Providers**: "Allow new users to sign up" ve "Confirm email" açık olmalı.
+2. **Authentication → Emails → SMTP Settings**: özel SMTP gerekli. Supabase'in kendi servisi yalnızca proje ekibine, saatte 2 e-posta gönderir ve şablonlar düzenlenemez. SMTP şifresi Git'e yazılmaz.
+3. **Şablonlar** (uygulama bağlantı değil kod beklediği için `{{ .Token }}` içermelidir):
+
+| Supabase şablonu | Konu | İçerik |
+|---|---|---|
+| Confirm sign up | `Demans Takip doğrulama kodunuz` | [confirm_signup.html](supabase/templates/confirm_signup.html) |
+| Reset password | `Demans Takip şifre yenileme kodunuz` | [reset_password.html](supabase/templates/reset_password.html) |
+
+## iOS ve TestFlight
+
+iOS sürümü Codemagic Workflow Editor ile `main` dalından elle başlatılarak derlenir (Mac gerekmez):
+
+- Bundle ID: `com.eserbahar.demanstakip`; imzalama ve App Store Connect'e yükleme Codemagic'te otomatik
+- Environment variables: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+- Post-clone script (`Runner.xcworkspace` Git'te olmadığı için gerekli, ikonu da üretir):
+
+```bash
+flutter create --platforms=ios --project-name demans_1 .
+flutter pub get
+dart run flutter_launcher_icons
+```
+
+- iOS build arguments:
+
+```text
+--build-number=$PROJECT_BUILD_NUMBER --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY
+```
+
 ## Geliştirme Ortamı
 
 Projeyi yerel olarak çalıştırmak için aşağıdakiler gereklidir:
@@ -104,11 +142,17 @@ lib/
   config/
     activity_categories.dart         # 9 kategorinin tek kaynak listesi (id, ikon, renk, tablo adı)
     app_colors.dart                  # onaylanan renk paleti
+    auth_errors.dart                 # Auth hatalarının Türkçe karşılıkları
+    request_helpers.dart             # zaman aşımı ve kayıt hatası mesajları
   models/
     patient.dart, medication.dart, entries.dart, journal_entry.dart
+    medication_logs.dart             # iptal edilen dozları eleyen ortak kural
   widgets/
     star_rating.dart                 # StarRatingInput / StarRatingDisplay
+    auth_form.dart                   # hesap ekranlarının ortak alanları ve durumu
   screens/
+    sign_up_screen.dart              # hesap oluşturma + e-posta kodu
+    password_reset_screen.dart       # şifre yenileme
     patient_selection_screen.dart
     log_today_screen.dart            # "Bugünü Kaydet" — ana ekran
     journal_screen.dart              # "Günlük"
@@ -125,10 +169,21 @@ supabase/
   migrations/
     001_initial_schema.sql
     002_activity_tracking.sql        # 9 kategori için yıldız + yeni tablolar (ek/additive)
+    003_lock_user_roles.sql          # kullanıcı kendi rolünü seçemez/değiştiremez
+  templates/                         # Auth e-posta şablonları (dashboard'a elle yapıştırılır)
 
 test/
-  widget_test.dart
+  daily_entries_test.dart            # günlük kayıt ekranları (sahte Supabase ile)
+  account_test.dart                  # giriş, hesap oluşturma, şifre yenileme
 ```
+
+## Testler
+
+```bash
+flutter test
+```
+
+Testler gerçek ekranları bellek içi sahte bir Supabase sunucusuyla çalıştırır; ağ veya anahtar gerekmez.
 
 ## Mevcut Durum
 
@@ -137,8 +192,10 @@ Supabase entegrasyonu ve 9 kategorili günlük takip tasarımı uçtan uca çal�
 Henüz tamamlanmamış / taslak durumda olan başlıca konular:
 
 - 9 kategorinin giriş formu alanları kesinleşmedi — mevcut alanlar (öğün tipi, kıvam, süre vb.) yer tutucu/örnek niteliğindedir
-- Raporlar ekranı henüz yok (üst çubuktaki "Geçmiş/Raporlar" ikonu şimdilik Günlük'e yönlendiriyor)
-- PDF dışa aktarma ve doktorla paylaşma ikonları şimdilik "Yakında" durumunda, bağlanmadı
+- Uygulama içinden hesap silme (App Store yayını için zorunlu)
+- Kaydedilmiş günlük girişleri düzeltme/silme
+- Raporlar ekranı, PDF dışa aktarma ve doktorla paylaşma ("Yakında" ikonları App Store hazırlığında kaldırıldı)
+- Yayın öncesi kendi alan adıyla e-posta servisi (şu an Gmail SMTP)
 - Eski sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı ve hasta profili düzenleme penceresi bu tasarımda henüz yok
 - Doktor/bakıcı rolüne göre ayrı yetki ve ekranlar
 - Hasta erişimi yönetim ekranı

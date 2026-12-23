@@ -32,6 +32,7 @@ Migration dosyaları:
 ```text
 supabase/migrations/001_initial_schema.sql
 supabase/migrations/002_activity_tracking.sql
+supabase/migrations/003_lock_user_roles.sql
 ```
 
 `001` ile oluşturulan tablolar:
@@ -67,6 +68,13 @@ supabase/migrations/002_activity_tracking.sql
 - Bu migration Supabase SQL Editor üzerinden elle çalıştırıldı (proje `supabase link` ile bağlı değil, CLI ile push edilmedi)
 - **`002` gerçek Supabase projesinde başarıyla uygulandı** (kullanıcı tarafından SQL Editor'den çalıştırıldı ve doğrulandı) — 4 yeni tablo ve 3 yeni `rating` kolonu artık production'da mevcut.
 
+`003` ile değişenler (hesap oluşturma açılmadan önceki güvenlik düzeltmesi, 23 Aralık 2026'da SQL Editor'den uygulandı):
+
+- `handle_new_user` artık rolü kayıt metadata'sından okumaz; yeni hesap her zaman `caregiver` olur. Önceden istemci `role: admin` gönderebiliyordu.
+- `authenticated` rolü `profiles` içinde yalnızca `full_name`, `phone`, `avatar_url` kolonlarını güncelleyebilir; `role` ve `is_active` değiştirilemez.
+- Kontrol: `select has_column_privilege('authenticated', 'public.profiles', 'role', 'update');` → `false`
+- **Dikkat:** `grant ... on all tables in schema public to authenticated` tekrar çalıştırılırsa (001/002'nin sonundaki gibi) bu kısıtlama geri alınır; sonraki migration'larda yeni tablolara tek tek izin verin veya `003`'ü yeniden çalıştırın.
+
 ## Tamamlanan Flutter akışı
 
 1. Uygulama Supabase'i başlatır.
@@ -79,8 +87,31 @@ supabase/migrations/002_activity_tracking.sql
 8. Hasta seçilince **"Bugünü Kaydet"** ekranı açılır (eski "dashboard"/"Ana Sayfa" ekranının yerini aldı, aynı zamanda ana ekrandır).
 9. Ekranda 9 kategori kutusu (İlaç, Ateş/Nabız/Tansiyon, Beslenme, Sıvı Alımı, İdrar Çıkışı, Dışkılama, Fiziksel/Zihinsel/Sosyal Aktivite) sabit sırada gösterilir; her kutu o günün durumunu (yıldız + detay veya boş/hatırlatma) canlı olarak Supabase'ten okur.
 10. Kutuya dokununca ilgili kategorinin giriş penceresi açılır; kaydedince ilgili tabloya `insert` yapılır ve grid yeniden yüklenir.
-11. Üst çubuktaki "Geçmiş/Raporlar" ikonu **Günlük** ekranına gider; Günlük ekranı 9 kategoriyi de gerçek Supabase verisiyle (sayfa yenilense de kaybolmadan) listeler.
-12. "PDF dışa aktar" ve "Doktorla paylaş" ikonları şimdilik "Yakında" snackbar'ı gösterir, gerçek işlev yok.
+11. Üst çubuktaki geçmiş ikonu **Günlük** ekranına gider; Günlük ekranı 9 kategoriyi de gerçek Supabase verisiyle (sayfa yenilense de kaybolmadan) listeler.
+12. "PDF dışa aktar" ve "Doktorla paylaş" yer tutucu ikonları App Store hazırlığında kaldırıldı.
+13. Giriş ekranından hesap oluşturulur: form → e-postadaki kod (`verifyOTP`, `OtpType.signup`) → hasta listesi. Doğrulanmamış hesapla giriş denenirse doğrudan kod adımı açılır.
+14. "Şifremi unuttum": e-posta → kod + yeni şifre (`OtpType.recovery`, sonra `updateUser`) → hasta listesi; diğer oturumlar kapatılır.
+
+## 22-23 Aralık 2026 değişiklikleri
+
+**Düzeltilen hatalar**
+
+- Ateş/Nabız/Tansiyon kaydından sonra yıldızlar güncellenmiyor, hasta yeniden açılınca ekran sonsuza kadar yükleniyordu: sorguda `VitalsEntry.fromMap`'in zorunlu tuttuğu `id` kolonu yoktu.
+- Bugün verilen ilaçlar hasta yeniden açılınca "Bekleyen" görünüyordu (çift doz riski): durum yalnızca bellekteydi, artık `medication_logs`'tan yükleniyor.
+- Silinen ilaçlar geri geliyordu: artık `is_active = false` yazılıyor.
+- İptal edilen dozlar geçmişte ve yıldızlarda verilmiş görünüyordu: `activeDoseLogs` (`lib/models/medication_logs.dart`) her yerde aynı kuralı uygular.
+- İnternet yokken kaydetme sessizce başarısız oluyor, ekranlar sonsuza kadar yükleniyordu: tüm isteklerde 15 sn zaman aşımı, hata mesajı ve "Tekrar dene".
+- Çift dokunma aynı kaydı iki kez ekleyebiliyordu: kaydederken düğmeler kilitlenir.
+- Hatalı yazılan vital değerler sessizce atlanıyordu: `parseVitals` aralık ve tansiyon çifti kontrolü yapar.
+- İlaçlar ve hastalar ters sıralanıyordu: Dart istemcisinde `.order()` varsayılan olarak **azalan** sıralar; `ascending: true` açıkça yazılmalıdır.
+
+**Eklenenler**
+
+- Hesap oluşturma, şifre yenileme ve ortak `lib/widgets/auth_form.dart`
+- Türkçe Auth hata mesajları (`lib/config/auth_errors.dart`)
+- Telefon ekranını dolduran kategori kutuları
+- Sahte Supabase sunucusuyla çalışan widget testleri; bozuk şablon testi (`widget_test.dart`) silindi
+- Codemagic → TestFlight derlemesi (kurulum: README)
 
 ## Önemli uygulama notları
 
@@ -93,7 +124,7 @@ supabase/migrations/002_activity_tracking.sql
 - Her kayıt `patient_id` ve işlemi yapan kullanıcı ID'si (`logged_by`) ile ilişkilendirilmelidir.
 - Sağlık verileri nedeniyle RLS kapatılmamalıdır.
 - Veritabanı sorguları başarısız olduğunda local state başarı gibi güncellenmemelidir.
-- `GridView` içindeki kategori kutuları **`childAspectRatio` yerine sabit `mainAxisExtent` (190) kullanır**. `childAspectRatio` kutu yüksekliğini kolon genişliğine göre ölçeklendirdiği için dar telefon ekranlarında içerik (ikon+etiket+yıldız+hatırlatma metni) üst üste biniyor, geniş masaüstü tarayıcılarında ise kutular aşırı uzayıp ekranın altından taşıyordu (kaydırma da kapalıydı). Sabit `mainAxisExtent` + kaydırmaya izin verilmesi bu sınıfın tüm ekran boyutlarında güvenli olmasını sağlar. Benzer bir grid eklenirse `childAspectRatio` yerine `mainAxisExtent` tercih edilmeli.
+- `GridView` içindeki kategori kutuları **`childAspectRatio` yerine sabit `mainAxisExtent` kullanır** (ekran yüksekliğine göre hesaplanır, 190-300 px). `childAspectRatio` kutu yüksekliğini kolon genişliğine göre ölçeklendirdiği için dar telefon ekranlarında içerik (ikon+etiket+yıldız+hatırlatma metni) üst üste biniyor, geniş masaüstü tarayıcılarında ise kutular aşırı uzayıp ekranın altından taşıyordu (kaydırma da kapalıydı). Sabit `mainAxisExtent` + kaydırmaya izin verilmesi bu sınıfın tüm ekran boyutlarında güvenli olmasını sağlar. Benzer bir grid eklenirse `childAspectRatio` yerine `mainAxisExtent` tercih edilmeli.
 - Tüm `AppBar`'lar için `ThemeData.appBarTheme` (cream arka plan + kompakt başlık stili) tanımlanmalı; aksi halde Material 3'ün `colorScheme.surface` varsayılanı (beyaz) AppBar'da görünür kalır ve tasarımdaki krem arka planla uyuşmaz — bu oturumda "Hasta Seçimi" ekranında fark edilip düzeltildi.
 - Tasarım sistemi (renkler, fontlar, kategori ikon/renk eşlemesi, onaylanan mockup linki) [DESIGN.md](DESIGN.md) dosyasında tutulur.
 
@@ -116,6 +147,9 @@ Supabase endpoint bağlantısı ve `profiles` sorgusu gerçek projede doğrulanm
 
 ## Sıradaki işler
 
+- Uygulama içinden hesap silme. `patients.created_by` ve `logged_by` alanları `on delete restrict` olduğu için kullanıcının verisini de silen ayrı bir veritabanı fonksiyonu gerekir
+- Günlük girişleri düzeltme/silme
+- Yayın öncesi kendi alan adıyla SMTP (şu an Gmail)
 - 9 kategorinin giriş formu alanlarını kesinleştirmek
 - Raporlar ekranı
 - PDF dışa aktarma ve doktorla paylaşma özellikleri
@@ -125,7 +159,7 @@ Supabase endpoint bağlantısı ve `profiles` sorgusu gerçek projede doğrulanm
 - hasta erişim yönetimi
 - günlük ve haftalık raporlar
 - bildirimler
-- widget/integration testleri
+- integration testleri
 - Supabase CLI + Docker ile migration lint doğrulaması (proje şu an `supabase link` ile bağlı değil, migration'lar SQL Editor'den elle çalıştırılıyor)
 
 ## Güvenlik uyarısı
