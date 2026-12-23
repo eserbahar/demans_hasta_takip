@@ -8,7 +8,6 @@ import '../models/patient.dart';
 const commonConditions = [
   'Alzheimer',
   'Vasküler demans',
-  'Lewy cisimcikli demans',
   'Parkinson',
   'Hipertansiyon',
   'Diyabet',
