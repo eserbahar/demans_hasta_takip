@@ -39,6 +39,10 @@ dependencies:
   # Google Fonts (Fraunces + Figtree) for the approved design direction.
   google_fonts: ^6.2.1
 
+  # The overview as a PDF, and the system share sheet for it.
+  pdf: ^3.11.0
+  printing: ^5.13.0
+
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
@@ -74,6 +78,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # For the PDF only: its built-in fonts have no Turkish letters.
+  assets:
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

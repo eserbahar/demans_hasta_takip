@@ -346,8 +346,8 @@ class _JournalScreenState extends State<JournalScreen> {
               sizing: StackFit.expand,
               children: [
                 _buildDailyView(),
-                if (_overviewOpened && _patientId != null)
-                  OverviewTab(patientId: _patientId!, onOpenDay: _openDay)
+                if (_overviewOpened && widget.selectedPatient != null)
+                  OverviewTab(patient: widget.selectedPatient!, onOpenDay: _openDay)
                 else
                   const SizedBox(),
               ],

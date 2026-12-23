@@ -15,6 +15,7 @@ import 'package:demans_1/screens/patient_selection_screen.dart';
 import 'package:demans_1/widgets/star_rating.dart';
 import 'package:demans_1/widgets/trend_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:http/http.dart' as http;
@@ -650,6 +651,47 @@ void main() {
     backend.offline = false;
     await tapAndLoad(tester, 'Tekrar dene');
     expect(find.text('90 günün 3 gününde kayıt var · 4 yıldız'), findsOneWidget);
+  });
+
+  testWidgets('the overview is shared as a PDF', (tester) async {
+    useLargeScreen(tester);
+    const channel = MethodChannel('net.nfet.printing');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    MethodCall? shared;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      shared = call;
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final now = DateTime.now().toUtc().toIso8601String();
+    backend.rows('fluid_entries').add(
+        {'patient_id': 'p1', 'amount_ml': 800, 'type': 'Su', 'rating': 4, 'logged_at': now});
+    backend.rows('vitals_entries').add({
+      'patient_id': 'p1', 'rating': 4, 'logged_at': now, 'temperature_c': 36.6,
+      'pulse_bpm': 70, 'bp_systolic': 120, 'bp_diastolic': 80,
+    });
+    await openHistory(tester);
+    await tap(tester, 'Genel Bakış');
+    for (var tries = 0; tries < 3 && shared == null; tries++) {
+      await tapAndLoad(tester, tries == 0 ? 'PDF olarak paylaş' : 'Genel Bakış');
+    }
+    final arguments = shared!.arguments as Map;
+    expect(shared!.method, 'sharePdf');
+    expect(arguments['name'], startsWith('bakim-ozeti-'));
+    expect(ascii.decode((arguments['doc'] as Uint8List).sublist(0, 4)), '%PDF');
+    expect(find.text('PDF olarak paylaş'), findsOneWidget);
+
+    // Without a connection the medicines are unknown, so nothing is shared.
+    shared = null;
+    backend.offline = true;
+    await tester.tap(find.text('PDF olarak paylaş'));
+    // The client retries for a while before giving up.
+    final failed = find.textContaining('PDF oluşturulamadı');
+    for (var i = 0; i < 40 && failed.evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    expect(failed, findsOneWidget);
+    expect(shared, isNull);
   });
 
   test('overview: cancelled doses, unfinished days and missing amounts', () {

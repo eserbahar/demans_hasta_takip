@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 
 import '../config/activity_categories.dart';
 import '../config/app_colors.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
+import '../models/medication.dart';
 import '../models/overview.dart';
+import '../models/patient.dart';
+import '../services/overview_pdf.dart';
 import '../widgets/medical_notice.dart';
+import '../widgets/overview_sections.dart';
 import '../widgets/trend_chart.dart';
 
 const _tables = {
@@ -18,16 +23,14 @@ const _tables = {
   'activity_entries': 'category, rating, duration_minutes, logged_at',
 };
 
-const _diastolicColor = Color(0xFF3E7CB1);
-
 /// Trends of all categories over the last 7, 30 or 90 days.
 class OverviewTab extends StatefulWidget {
-  final String patientId;
+  final RemotePatient patient;
 
   /// Shows a day in the daily view.
   final ValueChanged<DateTime> onOpenDay;
 
-  const OverviewTab({super.key, required this.patientId, required this.onOpenDay});
+  const OverviewTab({super.key, required this.patient, required this.onOpenDay});
 
   @override
   State<OverviewTab> createState() => _OverviewTabState();
@@ -37,6 +40,7 @@ class _OverviewTabState extends State<OverviewTab> {
   int _length = 7;
   Overview? _overview;
   bool _loadFailed = false;
+  bool _isExporting = false;
 
   @override
   void initState() {
@@ -84,7 +88,7 @@ class _OverviewTabState extends State<OverviewTab> {
       final page = await supabase
           .from(table)
           .select(columns)
-          .eq('patient_id', widget.patientId)
+          .eq('patient_id', widget.patient.id)
           .gte('logged_at', from)
           .lt('logged_at', until)
           .order('logged_at', ascending: true)
@@ -93,6 +97,45 @@ class _OverviewTabState extends State<OverviewTab> {
       all.addAll(page);
       if (page.length < pageSize) return all;
     }
+  }
+
+  /// Builds the PDF and hands it to the share sheet, or downloads it on the web.
+  Future<void> _sharePdf(BuildContext buttonContext) async {
+    final overview = _overview!;
+    // iPads show the share sheet next to the button.
+    final button = buttonContext.findRenderObject()! as RenderBox;
+    final bounds = button.localToGlobal(Offset.zero) & button.size;
+    final style = DefaultTextStyle.of(context).style;
+    setState(() => _isExporting = true);
+    try {
+      final rows = await supabase
+          .from('medications')
+          .select('id, name, dosage, scheduled_time, meal_timing')
+          .eq('patient_id', widget.patient.id)
+          .eq('is_active', true)
+          .order('scheduled_time', ascending: true)
+          .timeout(requestTimeout);
+      final now = DateTime.now();
+      final bytes = await buildOverviewPdf(
+        patient: widget.patient,
+        overview: overview,
+        medications: rows.map(Medication.fromMap).toList(),
+        createdAt: now,
+        textStyle: style,
+      );
+      // No patient name: file names show up in mail and message previews.
+      final date = '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}';
+      await Printing.sharePdf(bytes: bytes, filename: 'bakim-ozeti-$date.pdf', bounds: bounds);
+    } catch (error) {
+      debugPrint('PDF oluşturulamadı: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PDF oluşturulamadı. Lütfen tekrar deneyin.')),
+        );
+      }
+    }
+    if (mounted) setState(() => _isExporting = false);
   }
 
   void _changeLength(int length) {
@@ -163,13 +206,30 @@ class _OverviewTabState extends State<OverviewTab> {
                 style: TextStyle(fontSize: 13),
               ),
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Builder(
+                builder: (buttonContext) => OutlinedButton.icon(
+                  onPressed: _isExporting ? null : () => _sharePdf(buttonContext),
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: Text(_isExporting ? 'Hazırlanıyor...' : 'PDF olarak paylaş'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             for (final descriptor in activityCategories)
-              if (!overview.trends[descriptor.id]!.isEmpty)
+              if (overviewSections(overview, descriptor) case final sections
+                  when sections.isNotEmpty)
                 _CategoryCard(
                   descriptor: descriptor,
-                  children: descriptor.id == ActivityCategoryId.vitals
-                      ? _vitalSections(overview, descriptor.color)
-                      : [_dailySection(overview, descriptor)],
+                  children: [
+                    for (final section in sections)
+                      _TrendSection(
+                        overview: overview,
+                        section: section,
+                        onOpenDay: widget.onOpenDay,
+                      ),
+                  ],
                 ),
             if (missing.isNotEmpty)
               Text('Bu dönemde kayıt yok: ${missing.join(', ')}', style: const TextStyle(fontSize: 13)),
@@ -178,140 +238,6 @@ class _OverviewTabState extends State<OverviewTab> {
         ),
       ),
     );
-  }
-
-  Widget _dailySection(Overview overview, ActivityCategoryDescriptor descriptor) {
-    final trend = overview.trends[descriptor.id]!;
-    final isPortion = descriptor.id == ActivityCategoryId.nutrition;
-    final (unit, noAmount) = switch (descriptor.id) {
-      ActivityCategoryId.medication => ('doz', ''),
-      ActivityCategoryId.fluid || ActivityCategoryId.urine => ('ml', ''),
-      ActivityCategoryId.bowel => ('kez', ''),
-      ActivityCategoryId.nutrition => ('', 'porsiyon girilmemiş'),
-      _ => ('dk', 'süre girilmemiş'),
-    };
-    String amount(double value, {int decimals = 0}) => isPortion
-        ? 'porsiyon %${formatNumber(value)}'
-        : '${formatNumber(value, decimals: decimals)} $unit';
-
-    final totals = [for (final day in trend.days) ?day.total];
-    final portions = [for (final day in trend.days) ?day.average];
-    final lastDay = overview.dayAt(trend.days.lastIndexWhere((day) => day.entries > 0));
-    final headline = totals.isEmpty
-        ? '${noAmount[0].toUpperCase()}${noAmount.substring(1)}'
-        : switch (descriptor.id) {
-            ActivityCategoryId.nutrition =>
-              'Ortalama ${amount(portions.reduce((a, b) => a + b) / portions.length)}',
-            ActivityCategoryId.medication ||
-            ActivityCategoryId.fluid ||
-            ActivityCategoryId.urine =>
-              'Günde ortalama ${amount(trend.dailyAverage!, decimals: unit == 'doz' ? 1 : 0)}',
-            ActivityCategoryId.bowel =>
-              'Toplam ${amount(totals.reduce((a, b) => a + b))}, son: ${shortDate(lastDay)}',
-            _ => 'Toplam ${amount(totals.reduce((a, b) => a + b))}',
-          };
-    final rating = trend.averageRating;
-    final logged = [
-      for (final (index, day) in trend.days.indexed)
-        if (day.entries > 0) (index, isPortion ? day.average : day.total),
-    ];
-    return _TrendSection(
-      overview: overview,
-      headline: headline,
-      detail: [
-        '${overview.length} günün ${trend.daysWithEntries} gününde kayıt var',
-        if (rating != null) '${formatNumber(rating, decimals: 1)} yıldız',
-      ].join(' · '),
-      color: descriptor.color,
-      top: isPortion ? 100 : null,
-      marks: [for (final (index, value) in logged) TrendMark(index + 0.5, value)],
-      describe: (i) {
-        final (index, value) = logged[i];
-        return (shortDate(overview.dayAt(index)), value == null ? noAmount : amount(value));
-      },
-      onOpenDay: widget.onOpenDay,
-    );
-  }
-
-  List<Widget> _vitalSections(Overview overview, Color color) {
-    Widget section(
-      List<VitalPoint> points, {
-      required String title,
-      required String headline,
-      required double minSpan,
-      required String Function(VitalPoint point) format,
-      Color? secondColor,
-    }) {
-      final startUtc = DateTime.utc(overview.start.year, overview.start.month, overview.start.day);
-      String two(int value) => value.toString().padLeft(2, '0');
-      return _TrendSection(
-        overview: overview,
-        title: title,
-        headline: headline,
-        detail: '${points.length} ölçüm',
-        color: color,
-        secondColor: secondColor,
-        isLine: true,
-        minSpan: minSpan,
-        marks: [
-          for (final point in points)
-            TrendMark(
-              DateTime.utc(point.time.year, point.time.month, point.time.day, point.time.hour,
-                          point.time.minute)
-                      .difference(startUtc)
-                      .inMinutes /
-                  Duration.minutesPerDay,
-              point.value,
-              point.second,
-            ),
-        ],
-        describe: (i) {
-          final time = points[i].time;
-          return ('${shortDate(time)} ${two(time.hour)}:${two(time.minute)}', format(points[i]));
-        },
-        onOpenDay: widget.onOpenDay,
-      );
-    }
-
-    String average(Iterable<double> values) =>
-        formatNumber(values.reduce((a, b) => a + b) / values.length);
-    String range(List<VitalPoint> points, {int decimals = 0}) {
-      final values = [for (final point in points) point.value]..sort();
-      return '${formatNumber(values.first, decimals: decimals)}–'
-          '${formatNumber(values.last, decimals: decimals)}';
-    }
-
-    final pressure = overview.bloodPressure;
-    final pulse = overview.pulse;
-    final temperature = overview.temperature;
-    return [
-      if (pressure.isNotEmpty)
-        section(
-          pressure,
-          title: 'Tansiyon (mmHg)',
-          headline: 'Ortalama ${average(pressure.map((p) => p.value))}/'
-              '${average(pressure.map((p) => p.second!))}',
-          minSpan: 60,
-          secondColor: _diastolicColor,
-          format: (point) => '${formatNumber(point.value)}/${formatNumber(point.second!)}',
-        ),
-      if (pulse.isNotEmpty)
-        section(
-          pulse,
-          title: 'Nabız (dakikada)',
-          headline: 'Ortalama ${average(pulse.map((p) => p.value))}, aralık ${range(pulse)}',
-          minSpan: 30,
-          format: (point) => formatNumber(point.value),
-        ),
-      if (temperature.isNotEmpty)
-        section(
-          temperature,
-          title: 'Ateş (°C)',
-          headline: 'Aralık ${range(temperature, decimals: 1)}',
-          minSpan: 3,
-          format: (point) => '${formatNumber(point.value, decimals: 1)}°C',
-        ),
-    ];
   }
 }
 
@@ -363,34 +289,10 @@ class _CategoryCard extends StatelessWidget {
 /// day's value and offers to open the day.
 class _TrendSection extends StatefulWidget {
   final Overview overview;
-  final String? title;
-  final String headline;
-  final String detail;
-  final Color color;
-  final Color? secondColor;
-  final bool isLine;
-  final double? top;
-  final double minSpan;
-  final List<TrendMark> marks;
-
-  /// Date and value of a mark.
-  final (String, String) Function(int index) describe;
+  final OverviewSection section;
   final ValueChanged<DateTime> onOpenDay;
 
-  const _TrendSection({
-    required this.overview,
-    required this.headline,
-    required this.detail,
-    required this.color,
-    required this.marks,
-    required this.describe,
-    required this.onOpenDay,
-    this.title,
-    this.secondColor,
-    this.isLine = false,
-    this.top,
-    this.minSpan = 1,
-  });
+  const _TrendSection({required this.overview, required this.section, required this.onOpenDay});
 
   @override
   State<_TrendSection> createState() => _TrendSectionState();
@@ -402,12 +304,13 @@ class _TrendSectionState extends State<_TrendSection> {
   @override
   Widget build(BuildContext context) {
     final selected = _selected;
+    final section = widget.section;
     final (detail, headline) =
-        selected == null ? (widget.detail, widget.headline) : widget.describe(selected);
+        selected == null ? (section.detail, section.headline) : section.describe(selected);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.title != null) Text(widget.title!),
+        if (section.title != null) Text(section.title!),
         ConstrainedBox(
           // The height of the button, so selecting does not move the chart.
           constraints: const BoxConstraints(minHeight: 48),
@@ -425,7 +328,7 @@ class _TrendSectionState extends State<_TrendSection> {
               if (selected != null)
                 TextButton(
                   onPressed: () => widget
-                      .onOpenDay(widget.overview.dayAt(widget.marks[selected].x.floor())),
+                      .onOpenDay(widget.overview.dayAt(section.marks[selected].x.floor())),
                   child: const Text('Günü aç'),
                 ),
             ],
@@ -435,24 +338,18 @@ class _TrendSectionState extends State<_TrendSection> {
         TrendChart(
           start: widget.overview.start,
           days: widget.overview.length,
-          marks: widget.marks,
-          isLine: widget.isLine,
-          color: widget.color,
-          secondColor: widget.secondColor,
-          top: widget.top,
-          minSpan: widget.minSpan,
+          section: section,
           selected: selected,
           onSelect: (index) => setState(() => _selected = index),
-          semanticsLabel: '${widget.title ?? ''} ${widget.headline}. ${widget.detail}',
         ),
-        if (widget.secondColor != null)
+        if (section.secondColor != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Wrap(
               spacing: 16,
               children: [
-                _legend(widget.color, 'Büyük tansiyon'),
-                _legend(widget.secondColor!, 'Küçük tansiyon'),
+                _legend(section.color, 'Büyük tansiyon'),
+                _legend(section.secondColor!, 'Küçük tansiyon'),
               ],
             ),
           ),
