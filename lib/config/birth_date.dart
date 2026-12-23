@@ -30,6 +30,9 @@ DateTime? parseBirthDate(String text) {
   return year < 1900 || date.isAfter(DateTime.now()) ? null : date;
 }
 
+String formatBirthDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+
 int ageOn(DateTime today, DateTime birthDate) {
   final hadBirthday = today.month > birthDate.month ||
       (today.month == birthDate.month && today.day >= birthDate.day);

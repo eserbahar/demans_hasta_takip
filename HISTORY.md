@@ -34,6 +34,7 @@ supabase/migrations/001_initial_schema.sql
 supabase/migrations/002_activity_tracking.sql
 supabase/migrations/003_lock_user_roles.sql
 supabase/migrations/004_account_deletion.sql
+supabase/migrations/005_patient_blood_type.sql
 ```
 
 `001` ile oluşturulan tablolar:
@@ -84,6 +85,8 @@ supabase/migrations/004_account_deletion.sql
 - 30 gün hem SQL'de hem `accountDeletionPeriod` sabitinde (`account_status_gate.dart`) yazılıdır; birlikte değiştirin.
 - **Hasta paylaşımı eklenirken yeniden ele alınmalı:** şu an silinen hesabın oluşturduğu hastalar, başkasıyla paylaşılmış olsa bile silinir. Başkasının hastasına kayıt girmiş bir hesap ise `on delete restrict` nedeniyle silinemez (uyarı loglanır).
 
+`005`: `patients.blood_type` (isteğe bağlı, sekiz geçerli değerle sınırlı). Bu kolonu okuyan uygulama sürümü yayınlanmadan **önce** çalıştırılmalıdır.
+
 ## Tamamlanan Flutter akışı
 
 1. Uygulama Supabase'i başlatır.
@@ -116,6 +119,8 @@ supabase/migrations/004_account_deletion.sql
 
 **Eklenenler**
 
+- Tam sayfa hasta formu, Hasta Bilgileri sayfası, düzenleme ve kan grubu
+- "Hasta değiştir" artık köke döner; önceden üstte kalan ikinci liste çıkış yapıldıktan sonra da görünüyordu
 - Hesap oluşturma, şifre yenileme, hesap silme ve ortak `lib/widgets/auth_form.dart`
 - Türkçe Auth hata mesajları (`lib/config/auth_errors.dart`)
 - Telefon ekranını dolduran kategori kutuları

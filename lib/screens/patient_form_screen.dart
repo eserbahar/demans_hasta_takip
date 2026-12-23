@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/birth_date.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
+import '../models/patient.dart';
 
 const commonConditions = [
   'Alzheimer',
@@ -15,9 +16,11 @@ const commonConditions = [
   'İnme geçmişi',
 ];
 
-/// Adds a patient. Pops with `true` once the patient is saved.
+/// Adds a patient, or edits [patient]. Pops with the saved patient.
 class PatientFormScreen extends StatefulWidget {
-  const PatientFormScreen({super.key});
+  final RemotePatient? patient;
+
+  const PatientFormScreen({super.key, this.patient});
 
   @override
   State<PatientFormScreen> createState() => _PatientFormScreenState();
@@ -30,18 +33,43 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
   final _otherConditionsController = TextEditingController();
   final _emergencyNameController = TextEditingController();
   final _emergencyPhoneController = TextEditingController();
-  final _caregiverController = TextEditingController(
-    text: supabase.auth.currentUser?.userMetadata?['full_name'] as String? ?? '',
-  );
+  final _caregiverController = TextEditingController();
   final _notesController = TextEditingController();
   final _conditions = <String>{};
+  String? _bloodType;
   bool _isDirty = false;
   bool _isSaving = false;
   String? _errorMessage;
 
-  /// Set once the patient row exists, so that a retry after a lost connection
+  /// Set once a new patient's row exists, so that a retry after a lost connection
   /// finishes the same patient instead of adding a second one.
-  String? _savedPatientId;
+  RemotePatient? _addedPatient;
+
+  bool get _isEditing => widget.patient != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final patient = widget.patient;
+    if (patient == null) {
+      _caregiverController.text =
+          supabase.auth.currentUser?.userMetadata?['full_name'] as String? ?? '';
+      return;
+    }
+    final birthDate = patient.birthDate;
+    final emergency = patient.emergencyContactParts;
+    _nameController.text = patient.fullName;
+    _birthDateController.text = birthDate == null ? '' : formatBirthDate(birthDate);
+    _bloodType = patient.bloodType;
+    _conditions.addAll(patient.medicalConditions.where(commonConditions.contains));
+    _otherConditionsController.text = patient.medicalConditions
+        .where((condition) => !commonConditions.contains(condition))
+        .join(', ');
+    _emergencyNameController.text = emergency.name;
+    _emergencyPhoneController.text = emergency.phone;
+    _caregiverController.text = patient.caregiverName ?? '';
+    _notesController.text = patient.notes ?? '';
+  }
 
   @override
   void dispose() {
@@ -83,21 +111,8 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       _errorMessage = null;
     });
     try {
-      final userId = supabase.auth.currentUser!.id;
-      final profile = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', userId)
-          .single()
-          .timeout(requestTimeout);
-      final patientId = _savedPatientId ??= await _insertPatient(userId);
-      await supabase.from('patient_access').insert({
-        'patient_id': patientId,
-        'user_id': userId,
-        'role': profile['role'],
-        'granted_by': userId,
-      }).timeout(requestTimeout);
-      if (mounted) Navigator.of(context).pop(true);
+      final patient = _isEditing ? await _updatePatient() : await _addPatient();
+      if (mounted) Navigator.of(context).pop(patient);
     } catch (error) {
       debugPrint('Hasta kaydedilemedi: $error');
       if (!mounted) return;
@@ -108,7 +123,43 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
     }
   }
 
-  Future<String> _insertPatient(String userId) async {
+  Future<RemotePatient> _updatePatient() async {
+    final row = await supabase
+        .from('patients')
+        .update(_formValues())
+        .eq('id', widget.patient!.id)
+        .select(RemotePatient.columns)
+        .single()
+        .timeout(requestTimeout);
+    return RemotePatient.fromMap(row);
+  }
+
+  Future<RemotePatient> _addPatient() async {
+    final userId = supabase.auth.currentUser!.id;
+    final profile = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', userId)
+        .single()
+        .timeout(requestTimeout);
+    final patient = _addedPatient ??= RemotePatient.fromMap(
+      await supabase
+          .from('patients')
+          .insert({..._formValues(), 'created_by': userId})
+          .select(RemotePatient.columns)
+          .single()
+          .timeout(requestTimeout),
+    );
+    await supabase.from('patient_access').insert({
+      'patient_id': patient.id,
+      'user_id': userId,
+      'role': profile['role'],
+      'granted_by': userId,
+    }).timeout(requestTimeout);
+    return patient;
+  }
+
+  Map<String, dynamic> _formValues() {
     final birthDate = parseBirthDate(_birthDateController.text);
     final otherConditions = _otherConditionsController.text
         .split(',')
@@ -118,24 +169,18 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       _textOrNull(_emergencyNameController),
       _textOrNull(_emergencyPhoneController),
     ].nonNulls.join(', ');
-    final patient = await supabase
-        .from('patients')
-        .insert({
-          'full_name': _nameController.text.trim(),
-          'birth_date': birthDate?.toIso8601String().split('T').first,
-          'medical_conditions': {
-            ...commonConditions.where(_conditions.contains),
-            ...otherConditions,
-          }.toList(),
-          'emergency_contact': emergencyContact.isEmpty ? null : emergencyContact,
-          'caregiver_name': _textOrNull(_caregiverController),
-          'notes': _textOrNull(_notesController),
-          'created_by': userId,
-        })
-        .select('id')
-        .single()
-        .timeout(requestTimeout);
-    return patient['id'] as String;
+    return {
+      'full_name': _nameController.text.trim(),
+      'birth_date': birthDate?.toIso8601String().split('T').first,
+      'blood_type': _bloodType,
+      'medical_conditions': {
+        ...commonConditions.where(_conditions.contains),
+        ...otherConditions,
+      }.toList(),
+      'emergency_contact': emergencyContact.isEmpty ? null : emergencyContact,
+      'caregiver_name': _textOrNull(_caregiverController),
+      'notes': _textOrNull(_notesController),
+    };
   }
 
   Future<void> _confirmLeave() async {
@@ -156,18 +201,18 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
         ],
       ),
     );
-    if (leave == true && mounted) Navigator.of(context).pop(_savedPatientId != null);
+    if (leave == true && mounted) Navigator.of(context).pop(_addedPatient);
   }
 
   @override
   Widget build(BuildContext context) {
-    return PopScope<bool>(
+    return PopScope<RemotePatient>(
       canPop: !_isDirty && !_isSaving,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_isSaving) _confirmLeave();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Hasta Ekle')),
+        appBar: AppBar(title: Text(_isEditing ? 'Hastayı Düzenle' : 'Hasta Ekle')),
         body: Form(
           key: _formKey,
           onChanged: _onFormChanged,
@@ -211,6 +256,19 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
           validator: (text) => text.isEmpty || birthDate != null
               ? null
               : 'Geçerli bir tarih girin, örneğin 14.05.1948.',
+        ),
+        DropdownButtonFormField<String?>(
+          initialValue: _bloodType,
+          decoration: const InputDecoration(
+            labelText: 'Kan grubu',
+            border: OutlineInputBorder(),
+          ),
+          items: [
+            const DropdownMenuItem(child: Text('Bilinmiyor')),
+            for (final type in bloodTypes)
+              DropdownMenuItem(value: type, child: Text(bloodTypeLabel(type))),
+          ],
+          onChanged: _isSaving ? null : (value) => _bloodType = value,
         ),
       ]),
       _section('Rahatsızlıklar', [
@@ -358,7 +416,7 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Hastayı Kaydet'),
+                        : Text(_isEditing ? 'Değişiklikleri Kaydet' : 'Hastayı Kaydet'),
                   ),
                 ],
               ),

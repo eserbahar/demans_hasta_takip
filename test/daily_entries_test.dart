@@ -8,6 +8,7 @@ import 'package:demans_1/models/patient.dart';
 import 'package:demans_1/screens/entries/vitals_entry_dialog.dart';
 import 'package:demans_1/screens/journal_screen.dart';
 import 'package:demans_1/screens/log_today_screen.dart';
+import 'package:demans_1/screens/patient_detail_screen.dart';
 import 'package:demans_1/screens/patient_selection_screen.dart';
 import 'package:demans_1/widgets/star_rating.dart';
 import 'package:flutter/material.dart';
@@ -86,7 +87,7 @@ class FakeSupabase extends http.BaseClient {
         for (final row in matching) {
           row.addAll(jsonDecode(body) as Map<String, dynamic>);
         }
-        return null;
+        return query.containsKey('select') ? matching : null;
       default:
         final select = query['select']!.single;
         final columns = select.replaceAll(RegExp(r',\w+\(.*?\)'), '').split(',');
@@ -382,6 +383,9 @@ void main() {
     await type('Doğum tarihi', '14051948');
     expect(find.text('14.05.1948'), findsOneWidget);
     expect(find.textContaining('yaşında'), findsOneWidget);
+    await tester.tap(find.text('Kan grubu'));
+    await tester.pumpAndSettle();
+    await tap(tester, 'A Rh+');
     await tap(tester, 'Alzheimer');
     await type('Diğer rahatsızlıklar', 'Astım, , Romatizma');
     await type('Ad soyad', 'Ali Demir');
@@ -398,10 +402,77 @@ void main() {
     final saved = backend.rows('patients').single;
     expect(saved['full_name'], 'Fatma Demir');
     expect(saved['birth_date'], '1948-05-14');
+    expect(saved['blood_type'], 'A+');
     expect(saved['medical_conditions'], ['Alzheimer', 'Astım', 'Romatizma']);
     expect(saved['emergency_contact'], 'Ali Demir, 0532 123 45 67');
     expect(backend.rows('patient_access').single['patient_id'], saved['id']);
     expect(find.text('Fatma Demir'), findsOneWidget);
+  });
+
+  testWidgets('shows and edits a patient, and the new name appears everywhere', (tester) async {
+    useLargeScreen(tester);
+    backend.rows('patients').add({
+      'id': 'p1',
+      'full_name': 'Fatma Demr',
+      'birth_date': '1948-05-14',
+      'blood_type': '0-',
+      'medical_conditions': ['Alzheimer', 'Astım'],
+      'emergency_contact': 'Ali Demir (oğlu) 0532 123 45 67',
+      'caregiver_name': 'Ayşe',
+      'notes': null,
+    });
+    await tester.pumpWidget(const MaterialApp(home: PatientSelectionScreen()));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Fatma Demr');
+    await tester.tap(find.byTooltip('Hasta bilgileri'));
+    await tester.pumpAndSettle();
+    for (final text in ['0 Rh-', 'Ali Demir (oğlu)', 'Ara: 0532 123 45 67', 'Astım', 'Belirtilmedi']) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+
+    await tester.tap(find.byTooltip('Düzenle'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Ad soyad *'), 'Fatma Demir');
+    await tap(tester, 'Hipertansiyon');
+    await tap(tester, 'Değişiklikleri Kaydet');
+
+    final saved = backend.rows('patients').single;
+    expect(saved['full_name'], 'Fatma Demir');
+    expect(saved['birth_date'], '1948-05-14');
+    expect(saved['blood_type'], '0-');
+    expect(saved['medical_conditions'], ['Alzheimer', 'Hipertansiyon', 'Astım']);
+    expect(saved['emergency_contact'], 'Ali Demir (oğlu), 0532 123 45 67');
+    expect(find.byType(PatientDetailScreen), findsOneWidget);
+    expect(find.text('Fatma Demir'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(LogTodayScreen), findsOneWidget);
+    expect(find.text('Fatma Demir'), findsOneWidget);
+    await tester.tap(find.byTooltip('Hasta değiştir'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PatientSelectionScreen), findsOneWidget);
+    expect(find.byType(LogTodayScreen), findsNothing);
+    expect(find.text('Fatma Demir'), findsOneWidget);
+  });
+
+  test('emergency contacts are split into name and phone', () {
+    (String, String) split(String? text) {
+      final parts = RemotePatient(
+        id: 'p',
+        fullName: 'x',
+        birthDate: null,
+        medicalConditions: const [],
+        emergencyContact: text,
+      ).emergencyContactParts;
+      return (parts.name, parts.phone);
+    }
+
+    expect(split(null), ('', ''));
+    expect(split('Ali Demir'), ('Ali Demir', ''));
+    expect(split('Ali, 0532 123 45 67'), ('Ali', '0532 123 45 67'));
+    expect(split('Ali - +90 (532) 123-45-67'), ('Ali', '+90 (532) 123-45-67'));
+    expect(split('05321234567'), ('', '05321234567'));
   });
 
   testWidgets('leaving a half-filled patient form asks first', (tester) async {

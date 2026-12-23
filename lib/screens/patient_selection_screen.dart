@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../config/birth_date.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/patient.dart';
 import '../widgets/medical_notice.dart';
 import 'account_screen.dart';
 import 'log_today_screen.dart';
+import 'patient_detail_screen.dart';
 import 'patient_form_screen.dart';
 
 class PatientSelectionScreen extends StatefulWidget {
@@ -21,10 +23,10 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
   bool _isLoading = true;
 
   Future<void> _addPatient() async {
-    final saved = await Navigator.of(context).push(
-      MaterialPageRoute<bool>(builder: (_) => const PatientFormScreen()),
+    await Navigator.of(context).push(
+      MaterialPageRoute<RemotePatient>(builder: (_) => const PatientFormScreen()),
     );
-    if (saved == true && mounted) await _loadPatients();
+    await _refresh();
   }
 
   @override
@@ -33,22 +35,41 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
     _loadPatients();
   }
 
+  /// Reloads after coming back from another screen, keeping the current list
+  /// visible meanwhile and when the reload fails.
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    try {
+      final patients = await _fetchPatients();
+      if (!mounted) return;
+      setState(() {
+        _patients = patients;
+        _errorMessage = null;
+      });
+    } catch (error) {
+      debugPrint('Hasta listesi yenilenemedi: $error');
+    }
+  }
+
+  Future<List<RemotePatient>> _fetchPatients() async {
+    final rows = await supabase
+        .from('patients')
+        .select(RemotePatient.columns)
+        .order('full_name', ascending: true)
+        .timeout(requestTimeout);
+    return rows.map(RemotePatient.fromMap).toList();
+  }
+
   Future<void> _loadPatients() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
     try {
-      final rows = await supabase
-          .from('patients')
-          .select(
-            'id, full_name, birth_date, medical_conditions, emergency_contact, caregiver_name, notes',
-          )
-          .order('full_name', ascending: true)
-          .timeout(requestTimeout);
+      final patients = await _fetchPatients();
       if (mounted) {
         setState(() {
-          _patients = rows.map((row) => RemotePatient.fromMap(row)).toList();
+          _patients = patients;
           _isLoading = false;
         });
       }
@@ -63,13 +84,18 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
     }
   }
 
-  void _selectPatient(RemotePatient patient) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => LogTodayScreen(selectedPatient: patient),
-      ),
+  Future<void> _selectPatient(RemotePatient patient) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => LogTodayScreen(selectedPatient: patient)),
     );
+    await _refresh();
+  }
+
+  Future<void> _showDetails(RemotePatient patient) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<RemotePatient>(builder: (_) => PatientDetailScreen(patient: patient)),
+    );
+    await _refresh();
   }
 
   @override
@@ -141,13 +167,17 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
                               [
                                 patient.birthDate == null
                                     ? 'Doğum tarihi belirtilmedi'
-                                    : 'Doğum: ${patient.birthDate!.day}.${patient.birthDate!.month}.${patient.birthDate!.year}',
+                                    : 'Doğum: ${formatBirthDate(patient.birthDate!)}',
                                 if (patient.caregiverName != null &&
                                     patient.caregiverName!.isNotEmpty)
                                   'Bakıcı: ${patient.caregiverName}',
                               ].join(' • '),
                             ),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: IconButton(
+                              tooltip: 'Hasta bilgileri',
+                              icon: const Icon(Icons.info_outline),
+                              onPressed: () => _showDetails(patient),
+                            ),
                             onTap: () => _selectPatient(patient),
                           ),
                         );

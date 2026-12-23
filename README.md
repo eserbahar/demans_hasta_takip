@@ -10,7 +10,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 
 ## Yapılanlar
 
-- Hasta profili: ad, doğum tarihi, yaş, kronik durumlar, acil iletişim, bakıcı adı, notlar
+- Hasta profili: ad, doğum tarihi, yaş, kan grubu, kronik durumlar, acil iletişim, bakıcı adı, notlar
 - **9 kategorili günlük takip**: İlaç, Beslenme, Sıvı Alımı, İdrar Çıkışı, Dışkılama, Fiziksel Aktivite, Zihinsel Aktivite, Sosyal Aktivite, Ateş/Nabız/Tansiyon
 - Her kategori için 1-5 yıldız puanlama + isteğe bağlı not; İlaç/Sıvı/İdrar ayrıca kendi klinik alanlarını (doz durumu, ml miktarı, idrar durumu) korur
 - "Bugünü Kaydet" ekranı: 3x3 kategori grid'i, her kutu o gün için kayıt yoksa boş/hatırlatma durumunda, kayıt varsa dolu yıldız + detay gösterir
@@ -32,8 +32,9 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 ## Özellikler
 
 ### Hasta Profili
-- Hasta adı, doğum tarihi, yaşı, acil iletişim, bakıcı adı, notlar
-- Hasta ekleme tam sayfa bir formdur: GG.AA.YYYY doğum tarihi (yaş otomatik gösterilir), seçilebilir yaygın rahatsızlıklar, ayrı acil kişi adı/telefonu, kaydetmeden çıkışta uyarı
+- Hasta adı, doğum tarihi, yaşı, kan grubu, acil iletişim, bakıcı adı, notlar
+- **Hasta Bilgileri** sayfası tüm bilgileri gösterir, acil kişiyi tek dokunuşla arar ve düzenlemeyi açar (ⓘ ikonu)
+- Hasta ekleme ve düzenleme tam sayfa bir formdur: GG.AA.YYYY doğum tarihi (yaş otomatik gösterilir), seçilebilir yaygın rahatsızlıklar, ayrı acil kişi adı/telefonu, kaydetmeden çıkışta uyarı
 
 ### Bugünü Kaydet (Ana Ekran)
 - 9 kategori kutusu (tile), sabit sırada: İlaç, Ateş/Nabız/Tansiyon, Beslenme / Sıvı Alımı, İdrar Çıkışı, Dışkılama / Fiziksel, Zihinsel, Sosyal Aktivite
@@ -159,7 +160,8 @@ lib/
     account_status_gate.dart         # silinmeyi bekleyen hesap için geri alma ekranı
     account_screen.dart              # Hesabım ve hesap silme
     patient_selection_screen.dart
-    patient_form_screen.dart         # hasta ekleme formu
+    patient_detail_screen.dart       # hasta bilgileri, acil arama
+    patient_form_screen.dart         # hasta ekleme ve düzenleme formu
     log_today_screen.dart            # "Bugünü Kaydet" — ana ekran
     journal_screen.dart              # "Günlük"
     entries/                         # kategori başına bir giriş penceresi dosyası
@@ -177,6 +179,7 @@ supabase/
     002_activity_tracking.sql        # 9 kategori için yıldız + yeni tablolar (ek/additive)
     003_lock_user_roles.sql          # kullanıcı kendi rolünü seçemez/değiştiremez
     004_account_deletion.sql         # hesap kapatma, geri alma ve 30 gün sonra kalıcı silme
+    005_patient_blood_type.sql       # hasta kan grubu
   templates/                         # Auth e-posta şablonları (dashboard'a elle yapıştırılır)
 
 test/
@@ -202,7 +205,7 @@ Henüz tamamlanmamış / taslak durumda olan başlıca konular:
 - Kaydedilmiş günlük girişleri düzeltme/silme
 - Raporlar ekranı, PDF dışa aktarma ve doktorla paylaşma ("Yakında" ikonları App Store hazırlığında kaldırıldı)
 - Yayın öncesi kendi alan adıyla e-posta servisi (şu an Gmail SMTP)
-- Eski sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı ve hasta profili düzenleme penceresi bu tasarımda henüz yok
+- Eski sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı bu tasarımda henüz yok
 - Doktor/bakıcı rolüne göre ayrı yetki ve ekranlar
 - Hasta erişimi yönetim ekranı
 - Bildirimler ve üretim güvenliği kontrolleri

@@ -19,7 +19,7 @@ import 'entries/nutrition_entry_dialog.dart';
 import 'entries/urine_entry_dialog.dart';
 import 'entries/vitals_entry_dialog.dart';
 import 'journal_screen.dart';
-import 'patient_selection_screen.dart';
+import 'patient_detail_screen.dart';
 
 const _monthNames = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
@@ -52,7 +52,7 @@ class LogTodayScreen extends StatefulWidget {
 }
 
 class _LogTodayScreenState extends State<LogTodayScreen> {
-  late PatientProfile _patient;
+  late RemotePatient? _patient = widget.selectedPatient;
   List<Medication> _medications = [];
   Map<ActivityCategoryId, CategoryTodayStatus> _todayStatus = {};
   bool _isLoadingStatus = true;
@@ -62,13 +62,6 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
   @override
   void initState() {
     super.initState();
-    final selectedPatient = widget.selectedPatient;
-    _patient = PatientProfile(
-      name: selectedPatient?.fullName ?? 'Ayşe Turan',
-      birthDate: selectedPatient?.birthDate ?? DateTime(1948, 5, 14),
-      medicalConditions:
-          selectedPatient?.medicalConditions ?? ['Alzheimer / Demans', 'Hipertansiyon'],
-    );
     _loadTodayCategoryStatus();
   }
 
@@ -642,7 +635,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _patient.name,
+              _patient?.fullName ?? '',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -657,6 +650,19 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           ],
         ),
         actions: [
+          if (_patient != null)
+            IconButton(
+              tooltip: 'Hasta bilgileri',
+              icon: const Icon(Icons.info_outline),
+              onPressed: () async {
+                final updated = await Navigator.of(context).push(
+                  MaterialPageRoute<RemotePatient>(
+                    builder: (_) => PatientDetailScreen(patient: _patient!),
+                  ),
+                );
+                if (updated != null && mounted) setState(() => _patient = updated);
+              },
+            ),
           IconButton(
             tooltip: 'Geçmiş / Raporlar',
             icon: const Icon(Icons.history),
@@ -664,7 +670,7 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => JournalScreen(selectedPatient: widget.selectedPatient),
+                  builder: (_) => JournalScreen(selectedPatient: _patient),
                 ),
               );
             },
@@ -673,10 +679,9 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
             tooltip: 'Hasta değiştir',
             icon: const Icon(Icons.people),
             onPressed: () {
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (_) => const PatientSelectionScreen()),
-              );
+              // Back to the list at the root. A second list on top of it would
+              // stay visible after signing out.
+              Navigator.of(context).popUntil((route) => route.isFirst);
             },
           ),
         ],
