@@ -22,7 +22,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - **Şifre yenileme**: e-postayla gelen kod + yeni şifre; diğer cihazlardaki oturumlar kapatılır
 - **Hesap silme**: Hesabım → Hesabı Sil; şifre onayı, hemen kapatma, 30 gün içinde geri alma, sonra kalıcı silme
 - Bağlantı sorunlarında tüm ekranlarda hata mesajı ve tekrar deneme (sonsuz yükleme yok); formlar çift kaydı engeller
-- iOS sürümü Codemagic ile derlenip TestFlight'a yüklenir
+- iOS sürümü yalnızca iPhone içindir (`TARGETED_DEVICE_FAMILY = 1`); Codemagic ile derlenip TestFlight'a yüklenir
 - Supabase PostgreSQL bağlantısı ve RLS tabanlı erişim
 - Hasta listesi, hasta seçimi ve hasta değiştirme akışı
 - Hasta ekleme ve otomatik `patient_access` kaydı
@@ -150,6 +150,7 @@ lib/
     medication_logs.dart             # iptal edilen dozları eleyen ortak kural
   widgets/
     star_rating.dart                 # StarRatingInput / StarRatingDisplay
+    medical_notice.dart              # "doktorunuza danışın" uyarısı
     auth_form.dart                   # hesap ekranlarının ortak alanları ve durumu
   screens/
     sign_up_screen.dart              # hesap oluşturma + e-posta kodu

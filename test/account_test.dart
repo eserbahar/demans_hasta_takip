@@ -275,6 +275,8 @@ void main() {
     expect(backend.sent('verify').last['type'], 'recovery');
     expect(backend.sent('user').last['password'], 'yeni-sifre');
     expect(find.byType(PasswordResetScreen), findsNothing);
+    expect(find.text('ayse@example.com hesabının şifresi değiştirildi.'), findsOneWidget);
+    expect(find.textContaining('doktorunuza danışın'), findsOneWidget);
     expect(find.byType(PatientSelectionScreen), findsOneWidget);
   });
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/patient.dart';
+import '../widgets/medical_notice.dart';
 import 'account_screen.dart';
 import 'log_today_screen.dart';
 
@@ -248,6 +249,7 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: const MedicalNotice(),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null

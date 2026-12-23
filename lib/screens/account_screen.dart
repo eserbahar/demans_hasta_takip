@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show privacyPolicyUrl, supabase;
 import '../widgets/auth_form.dart';
+import '../widgets/medical_notice.dart';
 import 'account_status_gate.dart' show formatDate;
 
 /// The signed-in user's account, with the way to delete it.
@@ -15,6 +16,7 @@ class AccountScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Hesabım')),
+      bottomNavigationBar: const MedicalNotice(),
       body: ListView(
         children: [
           ListTile(

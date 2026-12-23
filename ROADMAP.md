@@ -355,7 +355,7 @@ Bu plan, uygulanabilir ve güvenli bir hasta bakım takip sistemi kurmak için g
 
 ## 8. Bir Sonraki Teknik Adımlar
 
-**App Store yayınından önce:** "doktorunuza danışın" uyarısı, kendi alan adıyla e-posta servisi, KVKK/GDPR değerlendirmesi.
+**App Store yayınından önce:** kendi alan adıyla e-posta servisi, KVKK/GDPR değerlendirmesi.
 
 **Sonrasında:** günlük girişleri düzeltme/silme, ilaç hatırlatıcıları, hastayı bakıcılar arasında paylaşma ve aşağıdaki maddeler.
 

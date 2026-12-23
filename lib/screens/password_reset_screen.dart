@@ -80,7 +80,11 @@ class _PasswordResetScreenState extends State<PasswordResetScreen>
       } catch (error) {
         debugPrint('Diğer oturumlar kapatılamadı: $error');
       }
-      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$_codeSentTo hesabının şifresi değiştirildi.')),
+      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
     });
   }
 
