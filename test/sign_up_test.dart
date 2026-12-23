@@ -92,6 +92,20 @@ class FakeAuth extends http.BaseClient {
   }
 }
 
+/// The default storage never answers under the test framework's fake clock.
+class MemoryStorage extends GotrueAsyncStorage {
+  final _items = <String, String>{};
+
+  @override
+  Future<String?> getItem({required String key}) async => _items[key];
+
+  @override
+  Future<void> setItem({required String key, required String value}) async => _items[key] = value;
+
+  @override
+  Future<void> removeItem({required String key}) async => _items.remove(key);
+}
+
 final backend = FakeAuth();
 
 Future<void> openLogin(WidgetTester tester) async {
@@ -133,10 +147,11 @@ void main() {
       url: 'https://test.supabase.co',
       publishableKey: 'test',
       httpClient: backend,
-      authOptions: const FlutterAuthClientOptions(
+      authOptions: FlutterAuthClientOptions(
         autoRefreshToken: false,
         detectSessionInUri: false,
-        localStorage: EmptyLocalStorage(),
+        localStorage: const EmptyLocalStorage(),
+        pkceAsyncStorage: MemoryStorage(),
       ),
     );
   });
