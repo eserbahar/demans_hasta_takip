@@ -6,6 +6,7 @@ import '../models/patient.dart';
 import '../widgets/medical_notice.dart';
 import 'account_screen.dart';
 import 'log_today_screen.dart';
+import 'patient_form_screen.dart';
 
 class PatientSelectionScreen extends StatefulWidget {
   const PatientSelectionScreen({super.key});
@@ -19,159 +20,11 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
   String? _errorMessage;
   bool _isLoading = true;
 
-  void _showAddPatientDialog() {
-    final nameController = TextEditingController();
-    final birthDateController = TextEditingController();
-    final conditionsController = TextEditingController();
-    final emergencyContactController = TextEditingController();
-    final caregiverNameController = TextEditingController();
-    final notesController = TextEditingController();
-    String? errorMessage;
-    bool isSaving = false;
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Hasta Ekle'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Ad soyad',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: birthDateController,
-                      keyboardType: TextInputType.datetime,
-                      decoration: const InputDecoration(
-                        labelText: 'Doğum tarihi (YYYY-AA-GG)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: conditionsController,
-                      decoration: const InputDecoration(
-                        labelText: 'Rahatsızlıklar (virgülle ayırın)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: emergencyContactController,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Acil iletişim (ad ve telefon)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: caregiverNameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Bakıcı adı',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: notesController,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Notlar',
-                        border: OutlineInputBorder(),
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    if (errorMessage != null) ...[
-                      const SizedBox(height: 12),
-                      Text(errorMessage!, style: const TextStyle(color: Colors.red)),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('İptal'),
-                ),
-                ElevatedButton(
-                  onPressed: isSaving ? null : () async {
-                    final name = nameController.text.trim();
-                    final birthDateText = birthDateController.text.trim();
-                    final birthDate = birthDateText.isEmpty
-                        ? null
-                        : DateTime.tryParse(birthDateText);
-
-                    if (name.isEmpty) {
-                      setDialogState(() => errorMessage = 'Ad soyad zorunludur.');
-                      return;
-                    }
-                    if (birthDateText.isNotEmpty && birthDate == null) {
-                      setDialogState(() => errorMessage = 'Doğum tarihi YYYY-AA-GG olmalı.');
-                      return;
-                    }
-
-                    setDialogState(() {
-                      isSaving = true;
-                      errorMessage = null;
-                    });
-                    try {
-                      final userId = supabase.auth.currentUser!.id;
-                      final profile = await supabase
-                          .from('profiles')
-                          .select('role')
-                          .eq('id', userId)
-                          .single();
-                      final emergencyContact = emergencyContactController.text.trim();
-                      final caregiverName = caregiverNameController.text.trim();
-                      final notes = notesController.text.trim();
-                      final patient = await supabase.from('patients').insert({
-                        'full_name': name,
-                        'birth_date': birthDate?.toIso8601String().split('T').first,
-                        'medical_conditions': conditionsController.text
-                            .split(',')
-                            .map((condition) => condition.trim())
-                            .where((condition) => condition.isNotEmpty)
-                            .toList(),
-                        'emergency_contact': emergencyContact.isEmpty ? null : emergencyContact,
-                        'caregiver_name': caregiverName.isEmpty ? null : caregiverName,
-                        'notes': notes.isEmpty ? null : notes,
-                        'created_by': userId,
-                      }).select('id').single();
-                      await supabase.from('patient_access').insert({
-                        'patient_id': patient['id'],
-                        'user_id': userId,
-                        'role': profile['role'],
-                        'granted_by': userId,
-                      });
-                      closeDialog(dialogContext);
-                      if (mounted) await _loadPatients();
-                    } catch (error) {
-                      if (dialogContext.mounted) {
-                        setDialogState(() {
-                          isSaving = false;
-                          errorMessage = saveErrorMessage(error);
-                        });
-                      }
-                    }
-                  },
-                  child: const Text('Kaydet'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+  Future<void> _addPatient() async {
+    final saved = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(builder: (_) => const PatientFormScreen()),
     );
+    if (saved == true && mounted) await _loadPatients();
   }
 
   @override
@@ -227,7 +80,7 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
         actions: [
           IconButton(
             tooltip: 'Hasta ekle',
-            onPressed: _showAddPatientDialog,
+            onPressed: _addPatient,
             icon: const Icon(Icons.person_add),
           ),
           IconButton(
@@ -255,8 +108,19 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
           : _errorMessage != null
               ? Center(child: Text('Hastalar yüklenemedi: $_errorMessage'))
               : _patients.isEmpty
-                  ? const Center(
-                      child: Text('Bu kullanıcıya atanmış hasta bulunmuyor.'),
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Henüz hasta eklemediniz.'),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _addPatient,
+                            icon: const Icon(Icons.person_add),
+                            label: const Text('Hasta Ekle'),
+                          ),
+                        ],
+                      ),
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.all(16),

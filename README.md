@@ -33,7 +33,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 
 ### Hasta Profili
 - Hasta adı, doğum tarihi, yaşı, acil iletişim, bakıcı adı, notlar
-- Hasta ekleme formu tüm bu alanları içerir
+- Hasta ekleme tam sayfa bir formdur: GG.AA.YYYY doğum tarihi (yaş otomatik gösterilir), seçilebilir yaygın rahatsızlıklar, ayrı acil kişi adı/telefonu, kaydetmeden çıkışta uyarı
 
 ### Bugünü Kaydet (Ana Ekran)
 - 9 kategori kutusu (tile), sabit sırada: İlaç, Ateş/Nabız/Tansiyon, Beslenme / Sıvı Alımı, İdrar Çıkışı, Dışkılama / Fiziksel, Zihinsel, Sosyal Aktivite
@@ -143,6 +143,7 @@ lib/
   config/
     activity_categories.dart         # 9 kategorinin tek kaynak listesi (id, ikon, renk, tablo adı)
     app_colors.dart                  # onaylanan renk paleti
+    birth_date.dart                  # GG.AA.YYYY girişi, doğrulama ve yaş
     auth_errors.dart                 # Auth hatalarının Türkçe karşılıkları
     request_helpers.dart             # zaman aşımı ve kayıt hatası mesajları
   models/
@@ -158,6 +159,7 @@ lib/
     account_status_gate.dart         # silinmeyi bekleyen hesap için geri alma ekranı
     account_screen.dart              # Hesabım ve hesap silme
     patient_selection_screen.dart
+    patient_form_screen.dart         # hasta ekleme formu
     log_today_screen.dart            # "Bugünü Kaydet" — ana ekran
     journal_screen.dart              # "Günlük"
     entries/                         # kategori başına bir giriş penceresi dosyası

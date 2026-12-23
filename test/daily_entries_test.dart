@@ -3,10 +3,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:demans_1/config/birth_date.dart';
 import 'package:demans_1/models/patient.dart';
 import 'package:demans_1/screens/entries/vitals_entry_dialog.dart';
 import 'package:demans_1/screens/journal_screen.dart';
 import 'package:demans_1/screens/log_today_screen.dart';
+import 'package:demans_1/screens/patient_selection_screen.dart';
 import 'package:demans_1/widgets/star_rating.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,7 @@ const patient = RemotePatient(
 class FakeSupabase extends http.BaseClient {
   final tables = <String, List<Map<String, dynamic>>>{};
   bool offline = false;
+  String? failingTable;
   Duration delay = Duration.zero;
   int _nextId = 0;
 
@@ -34,6 +37,7 @@ class FakeSupabase extends http.BaseClient {
   void reset() {
     tables.clear();
     offline = false;
+    failingTable = null;
     delay = Duration.zero;
     rows('medications').add({
       'id': 'm1',
@@ -49,8 +53,10 @@ class FakeSupabase extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (delay > Duration.zero) await Future<void>.delayed(delay);
-    if (offline) throw http.ClientException('offline', request.url);
-    final data = _handle(request, request is http.Request ? request.body : '');
+    if (offline || request.url.pathSegments.last == failingTable) throw http.ClientException('offline', request.url);
+    var data = _handle(request, request is http.Request ? request.body : '');
+    final wantsObject = (request.headers['Accept'] ?? '').contains('vnd.pgrst.object');
+    if (wantsObject && data is List) data = data.single;
     final bytes = utf8.encode(jsonEncode(data));
     return http.StreamedResponse(
       Stream.value(bytes),
@@ -75,7 +81,7 @@ class FakeSupabase extends http.BaseClient {
           'is_active': true,
           ...jsonDecode(body) as Map<String, dynamic>,
         });
-        return null;
+        return query.containsKey('select') ? [rows(table).last] : null;
       case 'PATCH':
         for (final row in matching) {
           row.addAll(jsonDecode(body) as Map<String, dynamic>);
@@ -351,6 +357,79 @@ void main() {
       }
     });
   }
+
+  testWidgets('adds a patient, explains mistakes and never duplicates on retry', (tester) async {
+    useLargeScreen(tester);
+    backend.rows('profiles').add({'id': 'u1', 'role': 'caregiver'});
+    await tester.pumpWidget(const MaterialApp(home: PatientSelectionScreen()));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Hasta Ekle');
+
+    Future<void> type(String label, String text) async {
+      await tester.enterText(find.widgetWithText(TextFormField, label).last, text);
+      await tester.pumpAndSettle();
+    }
+
+    await type('Doğum tarihi', '31021948');
+    await type('Telefon', '12');
+    await tap(tester, 'Hastayı Kaydet');
+    expect(find.text('Ad soyad zorunludur.'), findsOneWidget);
+    expect(find.textContaining('Geçerli bir tarih'), findsOneWidget);
+    expect(find.textContaining('Geçerli bir telefon'), findsOneWidget);
+    expect(backend.rows('patients'), isEmpty);
+
+    await type('Ad soyad *', ' Fatma Demir ');
+    await type('Doğum tarihi', '14051948');
+    expect(find.text('14.05.1948'), findsOneWidget);
+    expect(find.textContaining('yaşında'), findsOneWidget);
+    await tap(tester, 'Alzheimer');
+    await type('Diğer rahatsızlıklar', 'Astım, , Romatizma');
+    await type('Ad soyad', 'Ali Demir');
+    await type('Telefon', '0532 123 45 67');
+
+    backend.failingTable = 'patient_access';
+    await tester.tap(find.text('Hastayı Kaydet'));
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kaydedilemedi'), findsOneWidget);
+    backend.failingTable = null;
+    await tap(tester, 'Hastayı Kaydet');
+
+    final saved = backend.rows('patients').single;
+    expect(saved['full_name'], 'Fatma Demir');
+    expect(saved['birth_date'], '1948-05-14');
+    expect(saved['medical_conditions'], ['Alzheimer', 'Astım', 'Romatizma']);
+    expect(saved['emergency_contact'], 'Ali Demir, 0532 123 45 67');
+    expect(backend.rows('patient_access').single['patient_id'], saved['id']);
+    expect(find.text('Fatma Demir'), findsOneWidget);
+  });
+
+  testWidgets('leaving a half-filled patient form asks first', (tester) async {
+    useLargeScreen(tester);
+    await tester.pumpWidget(const MaterialApp(home: PatientSelectionScreen()));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Hasta Ekle');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Ad soyad *'), 'Fatma');
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(tester, 'Düzenlemeye devam et');
+    expect(find.text('Hastayı Kaydet'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(tester, 'Çık');
+    expect(find.text('Hastayı Kaydet'), findsNothing);
+    expect(backend.rows('patients'), isEmpty);
+  });
+
+  test('birth dates and ages', () {
+    expect(parseBirthDate('29.02.1948'), DateTime(1948, 2, 29));
+    for (final invalid in ['29.02.1949', '14.13.1948', '14.05.48', '01.01.1899', '01.01.2999']) {
+      expect(parseBirthDate(invalid), isNull, reason: invalid);
+    }
+    expect(ageOn(DateTime(2026, 5, 13), DateTime(1948, 5, 14)), 77);
+    expect(ageOn(DateTime(2026, 5, 14), DateTime(1948, 5, 14)), 78);
+  });
 
   test('vitals are validated instead of silently dropped', () {
     String? error(String t, String p, String s, String d) =>
