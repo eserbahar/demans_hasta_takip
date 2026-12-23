@@ -4,7 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'config/app_colors.dart';
+import 'config/auth_errors.dart';
 import 'screens/patient_selection_screen.dart';
+import 'screens/sign_up_screen.dart';
 
 const supabaseUrl = String.fromEnvironment(
   'SUPABASE_URL',
@@ -129,15 +131,23 @@ class _LoginScreenState extends State<LoginScreen> {
         email: email,
         password: password,
       );
-    } on AuthException catch (error) {
-      if (mounted) {
-        setState(() => _errorMessage = error.message);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _errorMessage = authErrorMessage(error));
+      if (error is AuthException && error.code == 'email_not_confirmed') {
+        _openSignUp(pendingEmail: email);
       }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _openSignUp({String? pendingEmail}) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => SignUpScreen(pendingEmail: pendingEmail)),
+    );
   }
 
   @override
@@ -196,6 +206,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         : const Text('Giriş Yap'),
                   ),
                   const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _isLoading ? null : _openSignUp,
+                    child: const Text('Hesabınız yok mu? Hesap oluşturun'),
+                  ),
                   TextButton(
                     onPressed: () => launchUrl(
                       Uri.parse(privacyPolicyUrl),
