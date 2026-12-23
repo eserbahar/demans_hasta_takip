@@ -29,6 +29,7 @@ class StarRatingInput extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           constraints: const BoxConstraints(),
           visualDensity: VisualDensity.compact,
+          tooltip: '$starValue yıldız',
           onPressed: () => onChanged(starValue),
           icon: Icon(
             filled ? Icons.star : Icons.star_border,

@@ -66,7 +66,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen>
 
   Future<void> _deleteAccount() async {
     if (_passwordController.text.isEmpty) {
-      showError('Onaylamak için şifrenizi girin.');
+      showError('Onaylamak için şifrenizi girin.', _passwordController);
       return;
     }
     await run(() async {

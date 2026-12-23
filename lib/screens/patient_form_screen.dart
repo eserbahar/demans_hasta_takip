@@ -4,6 +4,7 @@ import '../config/birth_date.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/patient.dart';
+import '../widgets/form_fields.dart';
 
 const commonConditions = [
   'Alzheimer',
@@ -100,8 +101,15 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) {
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
       setState(() => _errorMessage = 'Lütfen işaretli alanları düzeltin.');
+      // The field can be far above the save button.
+      Scrollable.ensureVisible(
+        invalid.first.context,
+        alignment: 0.2,
+        duration: const Duration(milliseconds: 300),
+      );
       return;
     }
     FocusScope.of(context).unfocus();
@@ -238,10 +246,15 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
   List<Widget> _buildSections() {
     final birthDate = parseBirthDate(_birthDateController.text);
     return [
+      const Padding(
+        padding: EdgeInsets.only(left: 4, bottom: 8),
+        child: RequiredNote(),
+      ),
       _section('Kişisel bilgiler', [
         _field(
           _nameController,
-          'Ad soyad *',
+          'Ad soyad',
+          isRequired: true,
           capitalization: TextCapitalization.words,
           validator: (text) => text.isEmpty ? 'Ad soyad zorunludur.' : null,
         ),
@@ -360,6 +373,7 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
     TextCapitalization capitalization = TextCapitalization.none,
     bool birthDate = false,
     int maxLines = 1,
+    bool isRequired = false,
     String? Function(String text)? validator,
   }) {
     return TextFormField(
@@ -376,7 +390,7 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       validator: validator == null ? null : (value) => validator((value ?? '').trim()),
       decoration: InputDecoration(
-        labelText: label,
+        label: FieldLabel(label, isRequired: isRequired),
         hintText: hint,
         helperText: helper,
         alignLabelWithHint: maxLines > 1,

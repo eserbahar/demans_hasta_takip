@@ -215,9 +215,15 @@ int? tileRating(WidgetTester tester, String label) {
   return tester.widget<StarRatingDisplay>(stars).rating;
 }
 
+Future<void> rate(WidgetTester tester, int stars) async {
+  await tester.tap(find.byTooltip('$stars yıldız').last);
+  await tester.pumpAndSettle();
+}
+
 Future<void> giveDose(WidgetTester tester) async {
   await tap(tester, 'İlaç');
   await tap(tester, 'Ver');
+  await rate(tester, 3);
   await tap(tester, 'Verildi Olarak Kaydet');
 }
 
@@ -245,6 +251,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Ateş'), '36,6');
     await tester.enterText(find.widgetWithText(TextField, 'Büyük'), '128');
     await tester.enterText(find.widgetWithText(TextField, 'Küçük'), '82');
+    await rate(tester, 3);
     await tap(tester, 'Kaydet');
     expect(tileRating(tester, 'Ateş/Nabız/Tansiyon'), 3);
     expect(find.text('36.6°C · TA 128/82'), findsOneWidget);
@@ -255,23 +262,54 @@ void main() {
 
   testWidgets('every other form saves and shows its stars', (tester) async {
     await openPatient(tester);
-    for (final (label, button) in [
-      ('Beslenme', 'Kaydet'),
-      ('Sıvı Alımı', 'Ekle'),
-      ('Dışkılama', 'Kaydet'),
-      ('Fiziksel Aktivite', 'Kaydet'),
-      ('Zihinsel Aktivite', 'Kaydet'),
-      ('Sosyal Aktivite', 'Kaydet'),
+    for (final (label, choices, button) in [
+      ('Beslenme', ['Öğle'], 'Kaydet'),
+      ('Sıvı Alımı', ['Çay', '150 ml'], 'Ekle'),
+      ('İdrar Çıkışı', ['150 ml', 'Normal'], 'Ekle'),
+      ('Dışkılama', ['Yumuşak'], 'Kaydet'),
+      ('Fiziksel Aktivite', <String>[], 'Kaydet'),
+      ('Zihinsel Aktivite', <String>[], 'Kaydet'),
+      ('Sosyal Aktivite', <String>[], 'Kaydet'),
     ]) {
       expect(tileRating(tester, label), isNull, reason: label);
       await tap(tester, label);
+      for (final choice in choices) {
+        await tap(tester, choice);
+      }
+      await rate(tester, 3);
       await tap(tester, button);
       expect(tileRating(tester, label), 3, reason: label);
     }
-    await tap(tester, 'İdrar Çıkışı');
-    await tap(tester, '150 ml');
-    await tap(tester, 'Ekle');
-    expect(tileRating(tester, 'İdrar Çıkışı'), 3);
+    expect(backend.rows('nutrition_entries').single['meal_type'], 'Öğle');
+    expect(backend.rows('nutrition_entries').single['portion_percent'], isNull);
+    expect(backend.rows('fluid_entries').single['type'], 'Çay');
+    expect(backend.rows('urine_entries').single['amount_ml'], 150);
+    expect(backend.rows('bowel_entries').single['consistency'], 'Yumuşak');
+  });
+
+  testWidgets('missing required fields are marked and nothing is saved', (tester) async {
+    await openPatient(tester);
+    const summary = 'Kırmızıyla işaretli zorunlu alanları tamamlayın.';
+    for (final (label, button, table, errors) in [
+      ('Beslenme', 'Kaydet', 'nutrition_entries', ['Öğün seçin.']),
+      ('Sıvı Alımı', 'Ekle', 'fluid_entries', ['İçecek türünü seçin.', 'Miktarı girin veya seçin.']),
+      ('İdrar Çıkışı', 'Ekle', 'urine_entries', ['Miktarı girin veya seçin.', 'İdrar durumunu seçin.']),
+      ('Dışkılama', 'Kaydet', 'bowel_entries', ['Kıvam seçin.']),
+      ('Sosyal Aktivite', 'Kaydet', 'activity_entries', <String>[]),
+      ('Ateş/Nabız/Tansiyon', 'Kaydet', 'vitals_entries', ['En az bir ölçüm (ateş, nabız veya tansiyon) girin.']),
+    ]) {
+      await tap(tester, label);
+      expect(find.text('Yıldız seçin.'), findsNothing, reason: label);
+      await tap(tester, button);
+      for (final error in [...errors, 'Yıldız seçin.', summary]) {
+        expect(find.text(error), findsOneWidget, reason: '$label: $error');
+      }
+      await rate(tester, 5);
+      expect(find.text('Yıldız seçin.'), findsNothing, reason: label);
+      expect(find.text(summary), errors.isEmpty ? findsNothing : findsOneWidget, reason: label);
+      expect(backend.rows(table), isEmpty, reason: label);
+      await tap(tester, 'İptal');
+    }
   });
 
   testWidgets('a given dose is still given after closing and reopening', (tester) async {
@@ -327,7 +365,8 @@ void main() {
     await tap(tester, 'İlaç Ekle');
     await tap(tester, 'İlacı Kaydet');
     expect(find.text('İlaç adını girin.'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'İlaç adı'), 'Aricept');
+    expect(find.text('En az bir saat seçin.'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'İlaç adı *'), 'Aricept');
     await tap(tester, 'İlacı Kaydet');
     expect(find.text('En az bir saat seçin.'), findsOneWidget);
     await tap(tester, 'Tok karnına');
@@ -345,7 +384,7 @@ void main() {
     expect(find.text('Aricept'), findsOneWidget);
 
     await tap(tester, 'İlaç Ekle');
-    await tester.enterText(find.widgetWithText(TextField, 'İlaç adı'), 'aricept');
+    await tester.enterText(find.widgetWithText(TextField, 'İlaç adı *'), 'aricept');
     await tap(tester, '08:00');
     await tap(tester, 'İlacı Kaydet');
     expect(find.text('Bu ilaç 08:00 için zaten ekli.'), findsOneWidget);
@@ -368,6 +407,7 @@ void main() {
     await openPatient(tester);
     await tap(tester, 'İlaç');
     await tap(tester, 'Ver');
+    await rate(tester, 4);
     await tap(tester, 'Verildi Olarak Kaydet');
     expect(backend.rows('medication_logs').single['dosage'], '100mg');
 
@@ -393,6 +433,7 @@ void main() {
     await tap(tester, 'Evet, İptal Et');
     expect(find.text('Coraspin 300mg'), findsOneWidget);
     await tap(tester, 'Ver');
+    await rate(tester, 4);
     await tap(tester, 'Verildi Olarak Kaydet');
     expect(
       [for (final log in backend.rows('medication_logs')) log['dosage']],
@@ -408,6 +449,8 @@ void main() {
   testWidgets('offline: saving shows an error and can be retried', (tester) async {
     await openPatient(tester);
     await tap(tester, 'Beslenme');
+    await tap(tester, 'Akşam');
+    await rate(tester, 3);
     backend.offline = true;
     await tester.tap(find.text('Kaydet'));
     await tester.pump(const Duration(seconds: 20));
@@ -439,6 +482,9 @@ void main() {
   testWidgets('tapping save twice stores one entry', (tester) async {
     await openPatient(tester);
     await tap(tester, 'Sıvı Alımı');
+    await tap(tester, 'Su');
+    await tap(tester, '200 ml');
+    await rate(tester, 3);
     backend.delay = const Duration(seconds: 1);
     await tester.tap(find.text('Ekle'));
     await tester.pump(const Duration(milliseconds: 100));

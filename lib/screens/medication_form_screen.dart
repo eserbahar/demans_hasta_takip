@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_colors.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/medication.dart';
+import '../widgets/form_fields.dart';
 
 const commonTimes = ['08:00', '12:00', '18:00', '22:00'];
 
@@ -34,6 +36,8 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
   late final _times = {for (final dose in _editing) dose.plannedTime};
   late String? _mealTiming = _isEditing ? _editing.first.mealTiming : null;
   bool _isSaving = false;
+  String? _nameError;
+  String? _timesError;
   String? _errorMessage;
 
   List<Medication> get _editing => widget.editing;
@@ -66,7 +70,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
       _times.add(
         '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
       );
-      _errorMessage = null;
+      _timesError = null;
     });
   }
 
@@ -83,17 +87,16 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
             _times.contains(medication.plannedTime))
           medication.plannedTime,
     ];
-    final validationError = name.isEmpty
-        ? 'İlaç adını girin.'
-        : times.isEmpty
-            ? 'En az bir saat seçin.'
-            : duplicates.isNotEmpty
-                ? 'Bu ilaç ${duplicates.join(', ')} için zaten ekli.'
-                : null;
-    if (validationError != null) {
-      setState(() => _errorMessage = validationError);
-      return;
-    }
+    setState(() {
+      _errorMessage = null;
+      _nameError = name.isEmpty ? 'İlaç adını girin.' : null;
+      _timesError = times.isEmpty
+          ? 'En az bir saat seçin.'
+          : duplicates.isNotEmpty
+              ? 'Bu ilaç ${duplicates.join(', ')} için zaten ekli.'
+              : null;
+    });
+    if (_nameError != null || _timesError != null) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _isSaving = true;
@@ -156,52 +159,53 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _field(_nameController, 'İlaç adı', 'Örn: Coraspin'),
-                      const SizedBox(height: 12),
-                      _field(_dosageController, 'Doz', 'Örn: 100 mg veya 1 tablet'),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Aç mı, tok mu alınacak?',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      const RequiredNote(),
+                      const SizedBox(height: 16),
+                      _field(
+                        _nameController,
+                        'İlaç adı',
+                        'Örn: Coraspin',
+                        isRequired: true,
+                        error: _nameError,
                       ),
-                      const SizedBox(height: 4),
-                      const Text('Bilmiyorsanız boş bırakabilirsiniz.'),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final MapEntry(:key, :value) in mealTimingLabels.entries)
-                            ChoiceChip(
-                              label: Text(value),
-                              selected: _mealTiming == key,
-                              onSelected: _isSaving
-                                  ? null
-                                  : (selected) =>
-                                      setState(() => _mealTiming = selected ? key : null),
-                            ),
-                        ],
+                      const SizedBox(height: 16),
+                      _field(
+                        _dosageController,
+                        'Doz',
+                        'Örn: 100 mg veya 1 tablet',
+                        helper: 'Boş bırakırsanız "1 doz" yazılır.',
                       ),
                       const SizedBox(height: 20),
-                      Text(
-                        'Hangi saatlerde verilecek?',
-                        style: Theme.of(context).textTheme.titleMedium,
+                      ChoiceField<String>(
+                        label: 'Aç mı, tok mu alınacak?',
+                        options: mealTimingLabels,
+                        value: _mealTiming,
+                        color: AppColors.primary,
+                        onChanged: (value) {
+                          if (!_isSaving) setState(() => _mealTiming = value);
+                        },
                       ),
-                      const SizedBox(height: 4),
-                      const Text('Birden fazla saat seçebilirsiniz.'),
-                      const SizedBox(height: 12),
-                      Wrap(
+                      const SizedBox(height: 20),
+                      LabeledField(
+                        label: 'Hangi saatlerde verilecek?',
+                        isRequired: true,
+                        error: _timesError,
+                        child: Wrap(
                         spacing: 8,
                         runSpacing: 4,
                         children: [
                           for (final time in times)
                             FilterChip(
                               label: Text(time),
+                              side: _timesError == null
+                                  ? null
+                                  : const BorderSide(color: requiredColor),
                               selected: _times.contains(time),
                               onSelected: _isSaving
                                   ? null
                                   : (selected) => setState(() {
                                         selected ? _times.add(time) : _times.remove(time);
-                                        _errorMessage = null;
+                                        _timesError = null;
                                       }),
                             ),
                           ActionChip(
@@ -210,6 +214,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
                             onPressed: _isSaving ? null : _pickTime,
                           ),
                         ],
+                      ),
                       ),
                     ],
                   ),
@@ -247,18 +252,27 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
     );
   }
 
-  Widget _field(TextEditingController controller, String label, String hint) {
+  Widget _field(
+    TextEditingController controller,
+    String label,
+    String hint, {
+    bool isRequired = false,
+    String? helper,
+    String? error,
+  }) {
     return TextField(
       controller: controller,
       enabled: !_isSaving,
       textCapitalization: TextCapitalization.sentences,
       textInputAction: TextInputAction.next,
       onChanged: (_) {
-        if (_errorMessage != null) setState(() => _errorMessage = null);
+        if (error != null) setState(() => _nameError = null);
       },
       decoration: InputDecoration(
-        labelText: label,
+        label: FieldLabel(label, isRequired: isRequired),
         hintText: hint,
+        helperText: helper,
+        errorText: error,
         border: const OutlineInputBorder(),
       ),
     );

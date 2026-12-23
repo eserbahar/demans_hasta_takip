@@ -6,6 +6,7 @@ import '../config/auth_errors.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show privacyPolicyUrl, supabase;
 import '../widgets/auth_form.dart';
+import '../widgets/form_fields.dart';
 
 /// Creates an account in two steps: the form, then the code sent by email.
 /// Pass [pendingEmail] to continue at the code step for an account that was
@@ -38,12 +39,21 @@ class _SignUpScreenState extends State<SignUpScreen> with AuthFormState<SignUpSc
     super.dispose();
   }
 
-  String? _validateForm() {
-    if (_nameController.text.trim().isEmpty) return 'Adınızı girin.';
-    if (!isValidEmail(_emailController.text.trim())) return 'Geçerli bir e-posta adresi girin.';
-    final passwordError = newPasswordError(_passwordController.text, _repeatController.text);
-    if (passwordError != null) return passwordError;
-    if (!_accepted) return 'Devam etmek için onay kutusunu işaretleyin.';
+  /// The first problem and the field it belongs to.
+  (String, TextEditingController?)? _validateForm() {
+    if (_nameController.text.trim().isEmpty) return ('Adınızı girin.', _nameController);
+    if (!isValidEmail(_emailController.text.trim())) {
+      return ('Geçerli bir e-posta adresi girin.', _emailController);
+    }
+    final password = _passwordController.text;
+    final passwordError = newPasswordError(password, _repeatController.text);
+    if (passwordError != null) {
+      return (
+        passwordError,
+        password.length < minPasswordLength ? _passwordController : _repeatController,
+      );
+    }
+    if (!_accepted) return ('Devam etmek için onay kutusunu işaretleyin.', null);
     return null;
   }
 
@@ -55,7 +65,7 @@ class _SignUpScreenState extends State<SignUpScreen> with AuthFormState<SignUpSc
   Future<void> _signUp() async {
     final validationError = _validateForm();
     if (validationError != null) {
-      showError(validationError);
+      showError(validationError.$1, validationError.$2);
       return;
     }
     final email = _emailController.text.trim();
@@ -117,22 +127,25 @@ class _SignUpScreenState extends State<SignUpScreen> with AuthFormState<SignUpSc
 
   List<Widget> _buildForm() {
     return [
-      buildTextField(_nameController, 'Ad Soyad', hint: AutofillHints.name),
+      const Padding(padding: EdgeInsets.only(bottom: 16), child: RequiredNote()),
+      buildTextField(_nameController, 'Ad Soyad', hint: AutofillHints.name, isRequired: true),
       buildTextField(
         _emailController,
         'E-posta',
         hint: AutofillHints.email,
         keyboardType: TextInputType.emailAddress,
+        isRequired: true,
       ),
-      ...buildNewPasswordFields(_passwordController, _repeatController),
+      ...buildNewPasswordFields(_passwordController, _repeatController, isRequired: true),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
         value: _accepted,
         onChanged: isBusy ? null : (value) => setState(() => _accepted = value ?? false),
-        title: const Text(
+        title: const FieldLabel(
           'Gizlilik Politikası\'nı okudum. Girdiğim sağlık verilerinin kaydedilmesini kabul '
           'ediyorum ve hasta bilgilerini kaydetme iznim var.',
+          isRequired: true,
           style: TextStyle(fontSize: 13),
         ),
       ),

@@ -151,10 +151,10 @@ Future<void> fillForm(
   bool accept = true,
 }) async {
   await tapText(tester, 'Hesabınız yok mu? Hesap oluşturun');
-  await tester.enterText(find.widgetWithText(TextField, 'Ad Soyad'), ' Ayşe ');
-  await tester.enterText(find.widgetWithText(TextField, 'E-posta').last, email);
-  await tester.enterText(find.widgetWithText(TextField, 'Şifre (en az 8 karakter)'), password);
-  await tester.enterText(find.widgetWithText(TextField, 'Şifre (tekrar)'), repeat);
+  await tester.enterText(find.widgetWithText(TextField, 'Ad Soyad *'), ' Ayşe ');
+  await tester.enterText(find.widgetWithText(TextField, 'E-posta *').last, email);
+  await tester.enterText(find.widgetWithText(TextField, 'Şifre (en az 8 karakter) *'), password);
+  await tester.enterText(find.widgetWithText(TextField, 'Şifre (tekrar) *'), repeat);
   if (accept) await tester.tap(find.byType(Checkbox));
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(ElevatedButton, 'Hesap Oluştur'));

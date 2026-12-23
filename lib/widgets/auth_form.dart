@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/auth_errors.dart';
+import 'form_fields.dart';
 
 const minPasswordLength = 8;
 const newPasswordLabel = 'Şifre (en az $minPasswordLength karakter)';
@@ -22,13 +23,28 @@ mixin AuthFormState<T extends StatefulWidget> on State<T> {
   String? errorMessage;
   String? infoMessage;
 
-  void showError(String message) => setState(() => errorMessage = message);
+  /// The field that [showError] marked, with its message.
+  (TextEditingController, String)? _fieldError;
+
+  /// Shows [message] at [field], or above the button when no field is to blame.
+  void showError(String message, [TextEditingController? field]) => setState(() {
+        _fieldError = field == null ? null : (field, message);
+        errorMessage = field == null ? message : null;
+      });
+
+  String? _errorOf(TextEditingController field) =>
+      _fieldError?.$1 == field ? _fieldError!.$2 : null;
+
+  void _clearError(TextEditingController field) {
+    if (_fieldError?.$1 == field) setState(() => _fieldError = null);
+  }
 
   /// Runs [action] with the buttons locked and shows its error, if any.
   Future<void> run(Future<void> Function() action) async {
     setState(() {
       isBusy = true;
       errorMessage = null;
+      _fieldError = null;
       infoMessage = null;
     });
     try {
@@ -72,6 +88,7 @@ mixin AuthFormState<T extends StatefulWidget> on State<T> {
     required String hint,
     TextInputType? keyboardType,
     bool obscure = false,
+    bool isRequired = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -81,18 +98,34 @@ mixin AuthFormState<T extends StatefulWidget> on State<T> {
         obscureText: obscure,
         autofillHints: [hint],
         textInputAction: TextInputAction.next,
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        onChanged: (_) => _clearError(controller),
+        decoration: InputDecoration(
+          label: FieldLabel(label, isRequired: isRequired),
+          errorText: _errorOf(controller),
+          errorMaxLines: 3,
+          border: const OutlineInputBorder(),
+        ),
       ),
     );
   }
 
   List<Widget> buildNewPasswordFields(
     TextEditingController password,
-    TextEditingController repeat,
-  ) {
+    TextEditingController repeat, {
+    bool isRequired = false,
+  }) {
     return [
-      buildTextField(password, newPasswordLabel, hint: AutofillHints.newPassword, obscure: true),
-      buildTextField(repeat, 'Şifre (tekrar)', hint: AutofillHints.newPassword, obscure: true),
+      for (final (controller, label) in [
+        (password, newPasswordLabel),
+        (repeat, 'Şifre (tekrar)'),
+      ])
+        buildTextField(
+          controller,
+          label,
+          hint: AutofillHints.newPassword,
+          obscure: true,
+          isRequired: isRequired,
+        ),
     ];
   }
 

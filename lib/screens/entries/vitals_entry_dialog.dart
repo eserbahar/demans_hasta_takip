@@ -1,189 +1,125 @@
 import 'package:flutter/material.dart';
 
-import '../../config/request_helpers.dart';
-import '../../main.dart' show supabase;
-import '../../widgets/star_rating.dart';
+import '../../widgets/form_fields.dart';
+import 'entry_dialog.dart';
 
-/// Ateş/Nabız/Tansiyon (Vitals) entry dialog.
-/// Fields: star rating (same treatment as every other category) + four
-/// optional numeric fields (°C, bpm, sistolik, diyastolik) + notes; at
-/// least one numeric field must be filled before save.
-/// *(exact UI TBD from user per the implementation plan — placeholder.)*
+/// Ateş/Nabız/Tansiyon (Vitals) entry dialog. Any of the measurements will do,
+/// but at least one is required.
 Future<void> showVitalsEntryDialog(
   BuildContext context, {
   required String patientId,
   required VoidCallback onSaved,
-}) async {
+}) {
   const color = Color(0xFFC1483F);
-  int rating = 3;
   final tempController = TextEditingController();
   final pulseController = TextEditingController();
   final systolicController = TextEditingController();
   final diastolicController = TextEditingController();
-  final notesController = TextEditingController();
-  String? errorMessage;
-  bool isSaving = false;
 
-  await showDialog(
-    context: context,
-    // A stray tap must not discard typed values or hide a failed save.
-    barrierDismissible: false,
-    builder: (dialogCtx) {
-      return StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: const Row(
-              children: [
-                Icon(Icons.favorite, color: color),
-                SizedBox(width: 8),
-                Text('Ateş / Nabız / Tansiyon', style: TextStyle(fontSize: 18)),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+  (Map<String, num?>, String?) parse() => parseVitals(
+        temperature: tempController.text,
+        pulse: pulseController.text,
+        systolic: systolicController.text,
+        diastolic: diastolicController.text,
+      );
+
+  return showEntryDialog(
+    context,
+    title: 'Ateş / Nabız / Tansiyon',
+    icon: Icons.favorite,
+    color: color,
+    ratingLabel: 'Genel durum',
+    onSaved: onSaved,
+    validate: () => {'values': ?parse().$2},
+    fields: (form) {
+      final error = form.errorOf('values');
+      void changed() => form.update(() {});
+      final isEmpty = [tempController, pulseController, systolicController, diastolicController]
+          .every((controller) => controller.text.trim().isEmpty);
+      final markAll = error != null && isEmpty;
+      return [
+        LabeledField(
+          label: 'En az bir ölçüm girin',
+          isRequired: true,
+          error: error,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 6),
+              Row(
                 children: [
-                  const Text('Genel durum:',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 4),
-                  StarRatingInput(
-                    value: rating,
-                    color: color,
-                    onChanged: (value) => setDialogState(() => rating = value),
+                  Expanded(
+                    child: _numberField(tempController, 'Ateş', '36,5',
+                        unit: '°C', decimal: true, hasError: markAll, onChanged: changed),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: tempController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(
-                            labelText: 'Ateş',
-                            suffixText: '°C',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: pulseController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Nabız',
-                            suffixText: 'bpm',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _numberField(pulseController, 'Nabız', '72',
+                        hasError: markAll, onChanged: changed),
                   ),
-                  const SizedBox(height: 20),
-                  const Text('Tansiyon (mmHg)', style: TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(child: _pressureField(systolicController, 'Büyük', '120')),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('/', style: TextStyle(fontSize: 24)),
-                      ),
-                      Expanded(child: _pressureField(diastolicController, 'Küçük', '80')),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    "12'ye 8 ise 120 ve 80 yazın.",
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: notesController,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Notlar (opsiyonel)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  if (errorMessage != null) ...[
-                    const SizedBox(height: 12),
-                    Text(errorMessage!, style: const TextStyle(color: Colors.red)),
-                  ],
                 ],
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
-                child: const Text('İptal'),
+              const SizedBox(height: 16),
+              const Text('Tansiyon (mmHg)'),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _numberField(systolicController, 'Büyük', '120',
+                        hasError: markAll, onChanged: changed),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('/', style: TextStyle(fontSize: 24)),
+                  ),
+                  Expanded(
+                    child: _numberField(diastolicController, 'Küçük', '80',
+                        hasError: markAll, onChanged: changed),
+                  ),
+                ],
               ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white),
-                onPressed: isSaving
-                    ? null
-                    : () async {
-                        final (values, validationError) = parseVitals(
-                          temperature: tempController.text,
-                          pulse: pulseController.text,
-                          systolic: systolicController.text,
-                          diastolic: diastolicController.text,
-                        );
-                        if (validationError != null) {
-                          setDialogState(() => errorMessage = validationError);
-                          return;
-                        }
-
-                        setDialogState(() {
-                          isSaving = true;
-                          errorMessage = null;
-                        });
-                        try {
-                          await supabase.from('vitals_entries').insert({
-                            'patient_id': patientId,
-                            'rating': rating,
-                            ...values,
-                            'notes': notesController.text.trim().isEmpty
-                                ? null
-                                : notesController.text.trim(),
-                            'logged_by': supabase.auth.currentUser!.id,
-                          }).timeout(requestTimeout);
-                          closeDialog(dialogCtx);
-                          onSaved();
-                        } catch (error) {
-                          if (!dialogCtx.mounted) return;
-                          setDialogState(() {
-                            isSaving = false;
-                            errorMessage = saveErrorMessage(error);
-                          });
-                        }
-                      },
-                child: const Text('Kaydet'),
-              ),
+              const SizedBox(height: 6),
+              const Text("12'ye 8 ise 120 ve 80 yazın.", style: TextStyle(fontSize: 12)),
             ],
-          );
-        },
-      );
+          ),
+        ),
+      ];
     },
+    submit: (rating, notes) => insertEntry(
+      'vitals_entries',
+      patientId: patientId,
+      rating: rating,
+      notes: notes,
+      values: parse().$1,
+    ),
   );
 }
 
-/// Short label that never gets cut off on a phone; the heading above both
-/// fields says what they are.
-Widget _pressureField(TextEditingController controller, String label, String example) {
+/// Short label that never gets cut off on a phone.
+Widget _numberField(
+  TextEditingController controller,
+  String label,
+  String example, {
+  required VoidCallback onChanged,
+  String? unit,
+  bool decimal = false,
+  bool hasError = false,
+}) {
   return TextField(
     controller: controller,
-    keyboardType: TextInputType.number,
+    keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+    onChanged: (_) => onChanged(),
     style: const TextStyle(fontSize: 18),
     decoration: InputDecoration(
       labelText: label,
       hintText: example,
+      suffixText: unit,
       hintStyle: const TextStyle(color: Colors.black38),
       floatingLabelBehavior: FloatingLabelBehavior.always,
       border: const OutlineInputBorder(),
+      enabledBorder: hasError
+          ? const OutlineInputBorder(borderSide: BorderSide(color: requiredColor, width: 2))
+          : null,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     ),
   );

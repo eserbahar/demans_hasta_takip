@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/activity_categories.dart';
 import '../../models/medication.dart';
-import '../../widgets/star_rating.dart';
+import 'entry_dialog.dart';
 
 /// İlaç (Medication) tile dialog. Extends the existing taken/missed/
 /// cancelled logic (`_toggleMedication` in the pre-split `main.dart`) by
@@ -164,57 +164,14 @@ Future<(int, String?)?> _showRatingStep(
   Medication medication,
   Color color,
 ) async {
-  int rating = 3;
-  final notesController = TextEditingController();
-
-  final result = await showDialog<(int, String?)>(
-    context: context,
-    builder: (dialogCtx) {
-      return StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: Text('${medication.name} ${medication.dosage}', style: const TextStyle(fontSize: 16)),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Nasıl geçti?',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
-                const SizedBox(height: 4),
-                StarRatingInput(
-                  value: rating,
-                  color: color,
-                  onChanged: (value) => setDialogState(() => rating = value),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: notesController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Notlar (opsiyonel)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogCtx),
-                child: const Text('İptal'),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white),
-                onPressed: () {
-                  final notes = notesController.text.trim();
-                  Navigator.pop(dialogCtx, (rating, notes.isEmpty ? null : notes));
-                },
-                child: const Text('Verildi Olarak Kaydet'),
-              ),
-            ],
-          );
-        },
-      );
-    },
+  (int, String?)? result;
+  await showEntryDialog(
+    context,
+    title: medication.label,
+    icon: Icons.medication,
+    color: color,
+    saveLabel: 'Verildi Olarak Kaydet',
+    submit: (rating, notes) async => result = (rating, notes),
   );
   return result;
 }

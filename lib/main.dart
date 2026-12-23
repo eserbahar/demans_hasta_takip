@@ -69,6 +69,8 @@ class Demans1App extends StatelessWidget {
           headlineSmall: displayFont.headlineSmall,
           headlineMedium: displayFont.headlineMedium,
         ),
+        // White instead of the tinted default, so fields stand out in dialogs.
+        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
         useMaterial3: true,
       ),
       home: const AuthGate(),
@@ -105,6 +107,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   String? _errorMessage;
+  String? _emailError;
+  String? _passwordError;
 
   @override
   void dispose() {
@@ -117,10 +121,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (email.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = 'E-posta ve şifre zorunludur.');
-      return;
-    }
+    setState(() {
+      _emailError = email.isEmpty ? 'E-posta adresinizi girin.' : null;
+      _passwordError = password.isEmpty ? 'Şifrenizi girin.' : null;
+    });
+    if (_emailError != null || _passwordError != null) return;
 
     setState(() {
       _isLoading = true;
@@ -184,9 +189,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
+                    onChanged: (_) {
+                      if (_emailError != null) setState(() => _emailError = null);
+                    },
+                    decoration: InputDecoration(
                       labelText: 'E-posta',
-                      border: OutlineInputBorder(),
+                      errorText: _emailError,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -194,9 +203,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _passwordController,
                     obscureText: true,
                     onSubmitted: (_) => _signIn(),
-                    decoration: const InputDecoration(
+                    onChanged: (_) {
+                      if (_passwordError != null) setState(() => _passwordError = null);
+                    },
+                    decoration: InputDecoration(
                       labelText: 'Şifre',
-                      border: OutlineInputBorder(),
+                      errorText: _passwordError,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   if (_errorMessage != null) ...[

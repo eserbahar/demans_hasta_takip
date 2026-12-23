@@ -40,7 +40,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen>
   Future<void> _sendCode() async {
     final email = _codeSentTo ?? _emailController.text.trim();
     if (!isValidEmail(email)) {
-      showError('Geçerli bir e-posta adresi girin.');
+      showError('Geçerli bir e-posta adresi girin.', _emailController);
       return;
     }
     final isResend = _codeSentTo != null;

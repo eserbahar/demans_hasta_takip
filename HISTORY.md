@@ -119,6 +119,7 @@ supabase/migrations/005_patient_blood_type.sql
 
 **Eklenenler**
 
+- Formlar: zorunlu alanlar kırmızı `*` ile işaretli, eksik alan yerinde kırmızı gösterilir. Yıldız, öğün, içecek, miktar, kıvam ve idrar durumu artık hazır seçili gelmez; hiç gözlemlenmemiş değerler kaydedilmesin diye. Günlük girişler ortak `showEntryDialog` ve `lib/widgets/form_fields.dart` bileşenlerini kullanır
 - Tansiyon girişi: ortak "Tansiyon (mmHg)" başlığı altında "Büyük / Küçük" alanları (eski etiket telefonda kesiliyordu); ters girilen değerler reddedilir
 - Genel bakış PDF olarak paylaşılabilir (`pdf`, `printing`): hasta bilgisi, güncel ilaçlar, ekrandakiyle aynı grafikler (`OverviewSection`) ve gün gün değer tablosu. Cihazda oluşturulur, sunucuya gönderilmez. Türkçe harfler için Roboto `assets/fonts/` altındadır
 - Raporlar: "Günlük" görünümünün yanına "Genel Bakış" (7/30/90 gün). Kategori başına bir grafik; kayıtsız günler sıfır sayılmaz, bugün ortalamaya katılmaz, ilaç iptali yalnızca kendi gününü etkiler. API istek başına en fazla 1000 satır döndürdüğü için kayıtlar sayfa sayfa okunur

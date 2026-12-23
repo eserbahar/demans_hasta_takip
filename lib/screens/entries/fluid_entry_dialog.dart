@@ -1,163 +1,52 @@
 import 'package:flutter/material.dart';
 
-import '../../config/request_helpers.dart';
-import '../../main.dart' show supabase;
-import '../../widgets/star_rating.dart';
+import '../../widgets/form_fields.dart';
+import 'entry_dialog.dart';
 
-/// Sıvı Alımı (Fluid) entry dialog — extends the pre-existing
-/// type/amount/quick-chip flow with `StarRatingInput` + notes, per the
-/// implementation plan ("İdrar Çıkışı"/"Sıvı Alımı" keep their precise
-/// fields; rating and notes are added alongside).
+/// Sıvı Alımı (Fluid) entry dialog.
 Future<void> showFluidEntryDialog(
   BuildContext context, {
   required String patientId,
   required VoidCallback onSaved,
-}) async {
-  const color = Colors.blue;
-  String selectedDrink = 'Su';
-  final drinkOptions = ['Su', 'Çay', 'Meyve Suyu', 'Ayran', 'Çorba', 'Süt', 'Diğer'];
-  final amountController = TextEditingController(text: '200');
-  int rating = 3;
-  final notesController = TextEditingController();
-  String? errorMessage;
-  bool isSaving = false;
+}) {
+  const color = Color(0xFF3E7CB1);
+  const drinks = ['Su', 'Çay', 'Meyve Suyu', 'Ayran', 'Çorba', 'Süt', 'Diğer'];
+  final amountController = TextEditingController();
+  String? drink;
 
-  await showDialog(
-    context: context,
-    // A stray tap must not discard typed values or hide a failed save.
-    barrierDismissible: false,
-    builder: (dialogCtx) {
-      return StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: const Row(
-              children: [
-                Icon(Icons.local_drink, color: color),
-                SizedBox(width: 8),
-                Text('Sıvı Girişi Yap', style: TextStyle(fontSize: 18)),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('İçecek Türü:',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade400),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: selectedDrink,
-                        isExpanded: true,
-                        items: drinkOptions
-                            .map((type) => DropdownMenuItem(value: type, child: Text(type)))
-                            .toList(),
-                        onChanged: (newValue) {
-                          if (newValue != null) setDialogState(() => selectedDrink = newValue);
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Miktar (ml):',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: amountController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      suffixText: 'ml',
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [100, 150, 200, 250].map((ml) {
-                      return ActionChip(
-                        label: Text('$ml ml', style: const TextStyle(fontSize: 11)),
-                        onPressed: () => setDialogState(() => amountController.text = ml.toString()),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Nasıl geçti?',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 4),
-                  StarRatingInput(
-                    value: rating,
-                    color: color,
-                    onChanged: (value) => setDialogState(() => rating = value),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: notesController,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Notlar (opsiyonel)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  if (errorMessage != null) ...[
-                    const SizedBox(height: 12),
-                    Text(errorMessage!, style: const TextStyle(color: Colors.red)),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: isSaving ? null : () => Navigator.pop(dialogCtx),
-                child: const Text('İptal'),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white),
-                onPressed: isSaving
-                    ? null
-                    : () async {
-                        final amount = int.tryParse(amountController.text);
-                        if (amount == null || amount <= 0 || amount > 10000) {
-                          setDialogState(() => errorMessage = 'Lütfen 1-10000 ml arasında bir miktar girin.');
-                          return;
-                        }
-                        setDialogState(() {
-                          isSaving = true;
-                          errorMessage = null;
-                        });
-                        try {
-                          await supabase.from('fluid_entries').insert({
-                            'patient_id': patientId,
-                            'amount_ml': amount,
-                            'type': selectedDrink,
-                            'rating': rating,
-                            'notes': notesController.text.trim().isEmpty
-                                ? null
-                                : notesController.text.trim(),
-                            'logged_by': supabase.auth.currentUser!.id,
-                          }).timeout(requestTimeout);
-                          closeDialog(dialogCtx);
-                          onSaved();
-                        } catch (error) {
-                          if (!dialogCtx.mounted) return;
-                          setDialogState(() {
-                            isSaving = false;
-                            errorMessage = saveErrorMessage(error);
-                          });
-                        }
-                      },
-                child: const Text('Ekle'),
-              ),
-            ],
-          );
-        },
-      );
+  return showEntryDialog(
+    context,
+    title: 'Sıvı Girişi Yap',
+    icon: Icons.local_drink,
+    color: color,
+    saveLabel: 'Ekle',
+    onSaved: onSaved,
+    validate: () => {
+      if (drink == null) 'drink': 'İçecek türünü seçin.',
+      'amount': ?AmountField.validate(amountController),
     },
+    fields: (form) => [
+      ChoiceField<String>(
+        label: 'İçecek türü',
+        isRequired: true,
+        options: {for (final option in drinks) option: option},
+        value: drink,
+        color: color,
+        error: form.errorOf('drink'),
+        onChanged: (value) => form.update(() => drink = value),
+      ),
+      AmountField(
+        controller: amountController,
+        error: form.errorOf('amount'),
+        onChanged: () => form.update(() {}),
+      ),
+    ],
+    submit: (rating, notes) => insertEntry(
+      'fluid_entries',
+      patientId: patientId,
+      rating: rating,
+      notes: notes,
+      values: {'amount_ml': AmountField.parse(amountController), 'type': drink},
+    ),
   );
 }
