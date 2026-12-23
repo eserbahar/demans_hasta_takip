@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config/app_colors.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/medication.dart';
@@ -123,6 +124,8 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: _add,
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
               label: const Text('İlaç Ekle'),
             ),
@@ -196,7 +199,7 @@ class _MedicationManagerScreenState extends State<MedicationManagerScreen> {
                     runSpacing: 4,
                     children: [
                       for (final dose in doses)
-                        InputChip(
+                        Chip(
                           avatar: const Icon(Icons.schedule, size: 18),
                           label: Text(dose.plannedTime),
                           // With a single time left, the bin removes it.
