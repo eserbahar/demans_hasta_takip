@@ -163,6 +163,7 @@ lib/
     patient_selection_screen.dart
     medication_manager_screen.dart   # ilaç listesi
     medication_form_screen.dart      # ilaç ekleme (birden fazla saat)
+    overview_tab.dart                # raporlar: 7/30/90 günlük genel bakış
     patient_detail_screen.dart       # hasta bilgileri, acil arama
     patient_form_screen.dart         # hasta ekleme ve düzenleme formu
     log_today_screen.dart            # "Bugünü Kaydet" — ana ekran
@@ -209,7 +210,7 @@ Henüz tamamlanmamış / taslak durumda olan başlıca konular:
 
 - 9 kategorinin giriş formu alanları kesinleşmedi — mevcut alanlar (öğün tipi, kıvam, süre vb.) yer tutucu/örnek niteliğindedir
 - Kaydedilmiş günlük girişleri düzeltme/silme
-- Raporlar ekranı, PDF dışa aktarma ve doktorla paylaşma ("Yakında" ikonları App Store hazırlığında kaldırıldı)
+- Raporları PDF olarak dışa aktarma ve doktorla paylaşma ("Yakında" ikonları App Store hazırlığında kaldırıldı)
 - Yayın öncesi kendi alan adıyla e-posta servisi (şu an Gmail SMTP)
 - Eski sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı bu tasarımda henüz yok
 - Doktor/bakıcı rolüne göre ayrı yetki ve ekranlar

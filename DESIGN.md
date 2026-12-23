@@ -74,4 +74,4 @@ Eski "Ana Sayfa" ekranındaki şu özellikler bu tasarımda **kullanıcı onayı
 - "SIVI ALARMI" (3 saattir sıvı girilmedi) uyarı banner'ı
 - Hasta profili düzenleme penceresi (kronik durumlar vb.)
 
-Raporlar ekranı de henüz yapılmadı; üst çubuktaki "Geçmiş/Raporlar" ikonu şimdilik Günlük ekranına yönlendiriyor.
+Üst çubuktaki "Geçmiş/Raporlar" ikonu Günlük ve Genel Bakış (7/30/90 gün) sekmelerini açar.

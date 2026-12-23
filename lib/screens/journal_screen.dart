@@ -10,7 +10,10 @@ import '../models/medication_logs.dart';
 import '../models/patient.dart';
 import '../widgets/star_rating.dart';
 import 'log_today_screen.dart' show formatTurkishDate;
+import 'overview_tab.dart';
 
+/// Reports: the entries of one day, or the trends of [OverviewTab].
+///
 /// Günlük (Journal) — Supabase-backed, all 9 categories, same tile order
 /// as "Bugünü Kaydet". Replaces the old in-memory `_logs`/`ActivityLog`
 /// list, which never persisted across reloads.
@@ -28,6 +31,8 @@ class _JournalScreenState extends State<JournalScreen> {
   Map<ActivityCategoryId, List<JournalEntry>> _entriesByCategory = {};
   bool _isLoading = true;
   bool _loadFailed = false;
+  bool _showOverview = false;
+  bool _overviewOpened = false;
 
   @override
   void initState() {
@@ -40,6 +45,14 @@ class _JournalScreenState extends State<JournalScreen> {
   void _changeDay(int deltaDays) {
     setState(() => _selectedDay = _selectedDay.add(Duration(days: deltaDays)));
     _loadJournalEntries(_selectedDay);
+  }
+
+  void _openDay(DateTime day) {
+    setState(() {
+      _selectedDay = day;
+      _showOverview = false;
+    });
+    _loadJournalEntries(day);
   }
 
   Future<void> _loadJournalEntries(DateTime day) async {
@@ -243,7 +256,7 @@ class _JournalScreenState extends State<JournalScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 6.0),
                 child: Text(
-                  'Bu kategoride bugün için kayıt yok.',
+                  'Bu kategoride kayıt yok.',
                   style: TextStyle(color: AppColors.mutedText, fontSize: 13),
                 ),
               )
@@ -312,6 +325,43 @@ class _JournalScreenState extends State<JournalScreen> {
       body: Column(
         children: [
           Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, icon: Icon(Icons.today), label: Text('Günlük')),
+                ButtonSegment(value: true, icon: Icon(Icons.bar_chart), label: Text('Genel Bakış')),
+              ],
+              selected: {_showOverview},
+              onSelectionChanged: (selection) => setState(() {
+                _showOverview = selection.single;
+                _overviewOpened = _overviewOpened || _showOverview;
+              }),
+            ),
+          ),
+          Expanded(
+            // Both stay alive, so returning from a day keeps the period.
+            child: IndexedStack(
+              index: _showOverview ? 1 : 0,
+              sizing: StackFit.expand,
+              children: [
+                _buildDailyView(),
+                if (_overviewOpened && _patientId != null)
+                  OverviewTab(patientId: _patientId!, onOpenDay: _openDay)
+                else
+                  const SizedBox(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailyView() {
+    return Column(
+        children: [
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -353,7 +403,6 @@ class _JournalScreenState extends State<JournalScreen> {
                   ),
           ),
         ],
-      ),
-    );
+      );
   }
 }

@@ -119,6 +119,7 @@ supabase/migrations/005_patient_blood_type.sql
 
 **Eklenenler**
 
+- Raporlar: "Günlük" görünümünün yanına "Genel Bakış" (7/30/90 gün). Kategori başına bir grafik; kayıtsız günler sıfır sayılmaz, bugün ortalamaya katılmaz, ilaç iptali yalnızca kendi gününü etkiler. API istek başına en fazla 1000 satır döndürdüğü için kayıtlar sayfa sayfa okunur
 - Tek hasta varsa uygulama açılışta doğrudan o hastanın gününü açar; "Hasta değiştir" ile dönülen liste açık kalır
 - İlaçlara isteğe bağlı aç/tok karnına bilgisi (`medications.meal_timing`: `ac`, `tok`, `null`); doz verirken saatin yanında görünür. **`007` migration'ı yayından önce çalıştırılmalıdır**
 - İlaç düzenleme (`update_medication` RPC, tek transaction). `medication_logs` artık verildiği andaki ad, doz ve planlanan saati kendi satırında tutar; ilaç düzenlenince geçmiş değişmez. **`006` migration'ı uygulama yayınlanmadan önce çalıştırılmalıdır**

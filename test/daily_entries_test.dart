@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:demans_1/config/birth_date.dart';
+import 'package:demans_1/config/activity_categories.dart';
+import 'package:demans_1/models/overview.dart';
 import 'package:demans_1/models/patient.dart';
 import 'package:demans_1/screens/entries/vitals_entry_dialog.dart';
 import 'package:demans_1/screens/journal_screen.dart';
@@ -11,6 +13,7 @@ import 'package:demans_1/screens/log_today_screen.dart';
 import 'package:demans_1/screens/patient_detail_screen.dart';
 import 'package:demans_1/screens/patient_selection_screen.dart';
 import 'package:demans_1/widgets/star_rating.dart';
+import 'package:demans_1/widgets/trend_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -112,8 +115,10 @@ class FakeSupabase extends http.BaseClient {
                 .compareTo(DateTime.parse(a['logged_at'] as String)),
           );
         }
+        final offset = int.parse(query['offset']?.single ?? '0');
+        final limit = int.parse(query['limit']?.single ?? '1000');
         return [
-          for (final row in matching)
+          for (final row in matching.skip(offset).take(limit))
             {
               for (final column in columns) column: row[column],
             },
@@ -123,7 +128,7 @@ class FakeSupabase extends http.BaseClient {
 
   bool _matches(Map<String, dynamic> row, Map<String, List<String>> query) {
     for (final MapEntry(key: column, value: filters) in query.entries) {
-      if (const {'select', 'order', 'columns'}.contains(column)) continue;
+      if (const {'select', 'order', 'columns', 'offset', 'limit'}.contains(column)) continue;
       for (final filter in filters) {
         final dot = filter.indexOf('.');
         final value = filter.substring(dot + 1);
@@ -177,6 +182,17 @@ Future<void> openPatient(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(key: UniqueKey(), home: const LogTodayScreen(selectedPatient: patient)),
   );
+  await tester.pumpAndSettle();
+}
+
+/// Like [tap], for big answers: those are decoded in an isolate, which the
+/// fake clock of a test does not wait for.
+Future<void> tapAndLoad(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text).last);
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+  }
   await tester.pumpAndSettle();
 }
 
@@ -595,6 +611,90 @@ void main() {
     await tap(tester, 'Çık');
     expect(find.text('Hastayı Kaydet'), findsNothing);
     expect(backend.rows('patients'), isEmpty);
+  });
+
+  testWidgets('the overview shows trends and opens a day', (tester) async {
+    useLargeScreen(tester);
+    final now = DateTime.now();
+    String at(int daysAgo, int hour) =>
+        DateTime(now.year, now.month, now.day - daysAgo, hour).toUtc().toIso8601String();
+    // More rows than one page, all on one day.
+    for (var i = 0; i < 600; i++) {
+      backend.rows('fluid_entries').add(
+          {'patient_id': 'p1', 'amount_ml': 2, 'type': 'Su', 'rating': 4, 'logged_at': at(3, 10)});
+    }
+    backend.rows('fluid_entries')
+      ..add({'patient_id': 'p1', 'amount_ml': 800, 'type': 'Su', 'rating': 4, 'logged_at': at(2, 10)})
+      ..add({'patient_id': 'p1', 'amount_ml': 9000, 'type': 'Su', 'rating': 4, 'logged_at': at(20, 10)});
+    await openHistory(tester);
+    expect(find.text('Bu kategoride kayıt yok.'), findsWidgets);
+
+    await tapAndLoad(tester, 'Genel Bakış');
+    expect(find.text('Günde ortalama 1.000 ml'), findsOneWidget);
+    expect(find.text('7 günün 2 gününde kayıt var · 4 yıldız'), findsOneWidget);
+    expect(find.textContaining('Bu dönemde kayıt yok: İlaç, '), findsOneWidget);
+
+    await tester.tapAt(tester.getCenter(find.byType(TrendChart)));
+    await tester.pumpAndSettle();
+    expect(find.text('1.200 ml'), findsOneWidget);
+    await tapAndLoad(tester, 'Günü aç');
+    expect(find.text('+2 ml Su'), findsWidgets);
+
+    await tap(tester, 'Genel Bakış');
+    await tapAndLoad(tester, '30 gün');
+    expect(find.text('30 günün 3 gününde kayıt var · 4 yıldız'), findsOneWidget);
+
+    backend.offline = true;
+    await tap(tester, '90 gün');
+    expect(find.textContaining('Kayıtlar yüklenemedi'), findsOneWidget);
+    backend.offline = false;
+    await tapAndLoad(tester, 'Tekrar dene');
+    expect(find.text('90 günün 3 gününde kayıt var · 4 yıldız'), findsOneWidget);
+  });
+
+  test('overview: cancelled doses, unfinished days and missing amounts', () {
+    final today = DateTime(2026, 12, 23, 15);
+    Map<String, dynamic> row(int day, int hour, Map<String, dynamic> values) =>
+        {'logged_at': DateTime(2026, 12, day, hour).toUtc().toIso8601String(), 'rating': 3, ...values};
+    final overview = Overview.fromRows(today, 7, {
+      'medication_logs': [
+        for (final (day, hour, status) in [
+          (16, 23, 'taken'), // Before the period.
+          (17, 0, 'taken'),
+          (21, 9, 'taken'),
+          (22, 9, 'taken'),
+          (22, 10, 'cancelled'),
+        ])
+          row(day, hour, {'medication_id': 'm1', 'status': status}),
+      ],
+      'fluid_entries': [row(21, 8, {'amount_ml': 1000}), row(23, 8, {'amount_ml': 200})],
+      'urine_entries': [row(23, 8, {'amount_ml': 300})],
+      'bowel_entries': [],
+      'nutrition_entries': [
+        row(22, 8, {'portion_percent': 100}),
+        row(22, 13, {'portion_percent': 50}),
+        row(22, 19, {'portion_percent': null}),
+      ],
+      'activity_entries': [row(20, 8, {'category': 'physical', 'duration_minutes': null})],
+      'vitals_entries': [
+        row(20, 8, {'temperature_c': 36.6, 'pulse_bpm': null, 'bp_systolic': 120, 'bp_diastolic': 80}),
+      ],
+    });
+    List<int> entries(ActivityCategoryId id) =>
+        [for (final day in overview.trends[id]!.days) day.entries];
+
+    expect(overview.dayAt(0), DateTime(2026, 12, 17));
+    // The cancellation on the 22nd leaves the earlier days alone.
+    expect(entries(ActivityCategoryId.medication), [1, 0, 0, 0, 1, 0, 0]);
+    expect(overview.trends[ActivityCategoryId.fluid]!.dailyAverage, 1000);
+    expect(overview.trends[ActivityCategoryId.urine]!.dailyAverage, 300);
+    expect(overview.trends[ActivityCategoryId.nutrition]!.days[5].average, 75);
+    expect(entries(ActivityCategoryId.physical), [0, 0, 0, 1, 0, 0, 0]);
+    expect(overview.trends[ActivityCategoryId.physical]!.days[3].total, isNull);
+    expect(overview.bloodPressure.single.second, 80);
+    expect(overview.pulse, isEmpty);
+    expect(formatNumber(1234567.25, decimals: 1), anyOf('1.234.567,3', '1.234.567,2'));
+    expect(formatNumber(36), '36');
   });
 
   test('birth dates and ages', () {
