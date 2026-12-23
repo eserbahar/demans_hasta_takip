@@ -59,8 +59,12 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
     super.dispose();
   }
 
-  void _markDirty() {
-    if (!_isDirty) setState(() => _isDirty = true);
+  void _onFormChanged() {
+    if (_isDirty && _errorMessage == null) return;
+    setState(() {
+      _isDirty = true;
+      _errorMessage = null;
+    });
   }
 
   String? _textOrNull(TextEditingController controller) {
@@ -166,7 +170,7 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
         appBar: AppBar(title: const Text('Hasta Ekle')),
         body: Form(
           key: _formKey,
-          onChanged: _markDirty,
+          onChanged: _onFormChanged,
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -311,7 +315,8 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       inputFormatters: birthDate ? [BirthDateFormatter()] : null,
       // The age below the birth date follows what is typed.
       onChanged: birthDate ? (_) => setState(() {}) : null,
-      autovalidateMode: AutovalidateMode.onUnfocus,
+      // Errors appear on saving and disappear as soon as they are fixed.
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       validator: validator == null ? null : (value) => validator((value ?? '').trim()),
       decoration: InputDecoration(
         labelText: label,
