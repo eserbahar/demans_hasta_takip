@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../config/drinks.dart';
 import '../../widgets/form_fields.dart';
 import 'entry_dialog.dart';
 
@@ -10,9 +11,8 @@ Future<void> showFluidEntryDialog(
   required VoidCallback onSaved,
 }) {
   const color = Color(0xFF3E7CB1);
-  const drinks = ['Su', 'Çay', 'Meyve Suyu', 'Ayran', 'Çorba', 'Süt', 'Diğer'];
-  final amountController = TextEditingController();
   String? drink;
+  double? count;
 
   return showEntryDialog(
     context,
@@ -23,30 +23,42 @@ Future<void> showFluidEntryDialog(
     onSaved: onSaved,
     validate: () => {
       if (drink == null) 'drink': 'İçecek türünü seçin.',
-      'amount': ?AmountField.validate(amountController),
+      if (count == null) 'count': 'Miktarı seçin.',
     },
-    fields: (form) => [
-      ChoiceField<String>(
-        label: 'İçecek türü',
-        isRequired: true,
-        options: {for (final option in drinks) option: option},
-        value: drink,
-        color: color,
-        error: form.errorOf('drink'),
-        onChanged: (value) => form.update(() => drink = value),
-      ),
-      AmountField(
-        controller: amountController,
-        error: form.errorOf('amount'),
-        onChanged: () => form.update(() {}),
-      ),
-    ],
+    fields: (form) {
+      final vessel = drinks[drink];
+      return [
+        ChoiceField<String>(
+          label: 'İçecek türü',
+          isRequired: true,
+          options: {for (final option in drinks.keys) option: option},
+          value: drink,
+          color: color,
+          error: form.errorOf('drink'),
+          onChanged: (value) => form.update(() => drink = value),
+        ),
+        ChoiceField<double>(
+          label: 'Kaç ${vessel?.name ?? 'bardak'}?',
+          isRequired: true,
+          options: vesselCounts,
+          value: count,
+          color: color,
+          helper: vessel == null
+              ? null
+              : count == null
+                  ? '1 ${vessel.name} yaklaşık ${vessel.ml} ml.'
+                  : 'Yaklaşık ${vesselMl(drink!, count!)} ml olarak kaydedilir.',
+          error: form.errorOf('count'),
+          onChanged: (value) => form.update(() => count = value),
+        ),
+      ];
+    },
     submit: (rating, notes) => insertEntry(
       'fluid_entries',
       patientId: patientId,
       rating: rating,
       notes: notes,
-      values: {'amount_ml': AmountField.parse(amountController), 'type': drink},
+      values: {'amount_ml': vesselMl(drink!, count!), 'type': drink},
     ),
   );
 }

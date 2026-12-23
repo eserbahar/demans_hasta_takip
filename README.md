@@ -52,7 +52,7 @@ Görsel tasarım kararları (renk paleti, fontlar, kategori ikon/renk eşlemesi,
 - Yıldız puanı + not ile birlikte kaydedilir
 
 ### Sıvı, İdrar, Beslenme, Dışkılama, Aktivite, Vital Bulgular
-- Sıvı ml olarak girilir; idrarda miktar sorulmaz, yalnızca durum seçilir
+- Sıvı bardak olarak girilir (su bardağı 200, çay bardağı 100, kase 250 ml; `lib/config/drinks.dart`) ve ml olarak saklanır; idrarda miktar sorulmaz, yalnızca durum seçilir
 - Beslenme: öğün tipi + porsiyon yüzdesi + yıldız + not
 - Dışkılama: kıvam + yıldız + not
 - Fiziksel/Zihinsel/Sosyal Aktivite: süre + yıldız + not (tek ortak tablo, kategoriye göre ayrılır)

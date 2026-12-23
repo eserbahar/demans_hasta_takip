@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'star_rating.dart';
 
@@ -50,6 +49,7 @@ class RequiredNote extends StatelessWidget {
 class LabeledField extends StatelessWidget {
   final String label;
   final bool isRequired;
+  final String? helper;
   final String? error;
   final Widget child;
 
@@ -58,6 +58,7 @@ class LabeledField extends StatelessWidget {
     required this.label,
     required this.child,
     this.isRequired = false,
+    this.helper,
     this.error,
   });
 
@@ -73,6 +74,11 @@ class LabeledField extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         child,
+        if (helper != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(helper!, style: const TextStyle(fontSize: 12)),
+          ),
         if (error != null) FieldError(error!),
       ],
     );
@@ -108,6 +114,7 @@ class ChoiceField<T> extends StatelessWidget {
   final ValueChanged<T?> onChanged;
   final Color color;
   final bool isRequired;
+  final String? helper;
   final String? error;
 
   const ChoiceField({
@@ -118,6 +125,7 @@ class ChoiceField<T> extends StatelessWidget {
     required this.onChanged,
     required this.color,
     this.isRequired = false,
+    this.helper,
     this.error,
   });
 
@@ -126,6 +134,7 @@ class ChoiceField<T> extends StatelessWidget {
     return LabeledField(
       label: label,
       isRequired: isRequired,
+      helper: helper,
       error: error,
       child: Wrap(
         spacing: 8,
@@ -145,70 +154,6 @@ class ChoiceField<T> extends StatelessWidget {
                 }
               },
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Required amount in ml, typed or picked.
-class AmountField extends StatelessWidget {
-  final TextEditingController controller;
-  final VoidCallback onChanged;
-  final String? error;
-
-  const AmountField({super.key, required this.controller, required this.onChanged, this.error});
-
-  static int? parse(TextEditingController controller) => int.tryParse(controller.text.trim());
-
-  /// What is wrong with the amount, or null when it is fine.
-  static String? validate(TextEditingController controller) {
-    if (controller.text.trim().isEmpty) return 'Miktarı girin veya seçin.';
-    final amount = parse(controller);
-    return amount == null || amount <= 0 || amount > 10000
-        ? '1 ile 10.000 ml arasında bir miktar girin.'
-        : null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LabeledField(
-      label: 'Miktar',
-      isRequired: true,
-      error: error,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onChanged: (_) => onChanged(),
-            decoration: InputDecoration(
-              hintText: 'Örn: 150',
-              suffixText: 'ml',
-              border: const OutlineInputBorder(),
-              enabledBorder: error == null
-                  ? null
-                  : const OutlineInputBorder(borderSide: BorderSide(color: requiredColor, width: 2)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final ml in const [100, 150, 200, 250])
-                ActionChip(
-                  label: Text('$ml ml'),
-                  onPressed: () {
-                    controller.text = '$ml';
-                    onChanged();
-                  },
-                ),
-            ],
-          ),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config/activity_categories.dart';
 import '../config/app_colors.dart';
+import '../config/drinks.dart';
 import '../config/request_helpers.dart';
 import '../main.dart' show supabase;
 import '../models/entries.dart';
@@ -122,7 +123,7 @@ class _JournalScreenState extends State<JournalScreen> {
     result[ActivityCategoryId.fluid] = fluidRows.map((row) {
       return JournalEntry(
         time: DateTime.parse(row['logged_at'] as String).toLocal(),
-        title: '+${row['amount_ml']} ml ${row['type']}',
+        title: describeDrink(row['type'] as String, row['amount_ml'] as int),
         rating: row['rating'] as int?,
         notes: row['notes'] as String?,
         categoryId: ActivityCategoryId.fluid,

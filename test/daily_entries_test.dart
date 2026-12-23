@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:demans_1/config/birth_date.dart';
+import 'package:demans_1/config/drinks.dart';
 import 'package:demans_1/config/activity_categories.dart';
 import 'package:demans_1/models/overview.dart';
 import 'package:demans_1/models/patient.dart';
@@ -264,7 +265,7 @@ void main() {
     await openPatient(tester);
     for (final (label, choices, button) in [
       ('Beslenme', ['Öğle'], 'Kaydet'),
-      ('Sıvı Alımı', ['Çay', '150 ml'], 'Ekle'),
+      ('Sıvı Alımı', ['Çay', '1½'], 'Ekle'),
       ('İdrar Çıkışı', ['Normal'], 'Ekle'),
       ('Dışkılama', ['Yumuşak'], 'Kaydet'),
       ('Fiziksel Aktivite', <String>[], 'Kaydet'),
@@ -283,6 +284,7 @@ void main() {
     expect(backend.rows('nutrition_entries').single['meal_type'], 'Öğle');
     expect(backend.rows('nutrition_entries').single['portion_percent'], isNull);
     expect(backend.rows('fluid_entries').single['type'], 'Çay');
+    expect(backend.rows('fluid_entries').single['amount_ml'], 150);
     expect(backend.rows('urine_entries').single['status'], 'Normal');
     // Entries from older versions keep their amount in the history.
     backend.rows('urine_entries').add({...backend.rows('urine_entries').single, 'amount_ml': 150});
@@ -290,6 +292,7 @@ void main() {
     await openHistory(tester);
     expect(find.text('Normal'), findsOneWidget);
     expect(find.text('Normal · 150 ml'), findsOneWidget);
+    expect(find.text('1½ çay bardağı Çay (150 ml)'), findsOneWidget);
   });
 
   testWidgets('missing required fields are marked and nothing is saved', (tester) async {
@@ -297,7 +300,7 @@ void main() {
     const summary = 'Kırmızıyla işaretli zorunlu alanları tamamlayın.';
     for (final (label, button, table, errors) in [
       ('Beslenme', 'Kaydet', 'nutrition_entries', ['Öğün seçin.']),
-      ('Sıvı Alımı', 'Ekle', 'fluid_entries', ['İçecek türünü seçin.', 'Miktarı girin veya seçin.']),
+      ('Sıvı Alımı', 'Ekle', 'fluid_entries', ['İçecek türünü seçin.', 'Miktarı seçin.']),
       ('İdrar Çıkışı', 'Ekle', 'urine_entries', ['İdrar durumunu seçin.']),
       ('Dışkılama', 'Kaydet', 'bowel_entries', ['Kıvam seçin.']),
       ('Sosyal Aktivite', 'Kaydet', 'activity_entries', <String>[]),
@@ -488,7 +491,7 @@ void main() {
     await openPatient(tester);
     await tap(tester, 'Sıvı Alımı');
     await tap(tester, 'Su');
-    await tap(tester, '200 ml');
+    await tap(tester, '1');
     await rate(tester, 3);
     backend.delay = const Duration(seconds: 1);
     await tester.tap(find.text('Ekle'));
@@ -693,7 +696,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1.200 ml'), findsOneWidget);
     await tapAndLoad(tester, 'Günü aç');
-    expect(find.text('+2 ml Su'), findsWidgets);
+    expect(find.text('2 ml Su'), findsWidgets);
 
     await tap(tester, 'Genel Bakış');
     await tapAndLoad(tester, '30 gün');
@@ -791,6 +794,13 @@ void main() {
     expect(overview.pulse, isEmpty);
     expect(formatNumber(1234567.25, decimals: 1), anyOf('1.234.567,3', '1.234.567,2'));
     expect(formatNumber(36), '36');
+  });
+
+  test('drinks are described in glasses when the amount fits', () {
+    expect(describeDrink('Su', vesselMl('Su', 1)), '1 bardak Su (200 ml)');
+    expect(describeDrink('Çorba', vesselMl('Çorba', 0.5)), '½ kase Çorba (125 ml)');
+    expect(describeDrink('Su', 150), '150 ml Su');
+    expect(describeDrink('Kahve', 200), '200 ml Kahve');
   });
 
   test('birth dates and ages', () {
