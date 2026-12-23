@@ -66,6 +66,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     try {
       await action();
     } catch (error) {
+      debugPrint('Kayıt işlemi başarısız: $error');
       if (mounted) setState(() => _errorMessage = authErrorMessage(error));
     }
     if (mounted) setState(() => _isBusy = false);
