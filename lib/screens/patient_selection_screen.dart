@@ -32,7 +32,17 @@ class _PatientSelectionScreenState extends State<PatientSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    _loadPatients();
+    _openOnlyPatient();
+  }
+
+  /// With a single patient there is nothing to choose, so go straight to their
+  /// day. Only on start: coming back to the list must stay on the list, which
+  /// also holds the account, sign-out and add-patient buttons.
+  Future<void> _openOnlyPatient() async {
+    await _loadPatients();
+    // Another screen can be on top, e.g. while choosing a new password.
+    if (!mounted || _patients.length != 1 || ModalRoute.of(context)?.isCurrent != true) return;
+    await _selectPatient(_patients.single);
   }
 
   /// Reloads after coming back from another screen, keeping the current list

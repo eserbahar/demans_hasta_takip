@@ -515,7 +515,8 @@ void main() {
     });
     await tester.pumpWidget(const MaterialApp(home: PatientSelectionScreen()));
     await tester.pumpAndSettle();
-    await tap(tester, 'Fatma Demr');
+    // The only patient opens without choosing.
+    expect(find.byType(LogTodayScreen), findsOneWidget);
     await tester.tap(find.byTooltip('Hasta bilgileri'));
     await tester.pumpAndSettle();
     for (final text in ['0 Rh-', 'Ali Demir (oğlu)', 'Ara: 0532 123 45 67', 'Astım', 'Belirtilmedi']) {
@@ -546,6 +547,17 @@ void main() {
     expect(find.byType(PatientSelectionScreen), findsOneWidget);
     expect(find.byType(LogTodayScreen), findsNothing);
     expect(find.text('Fatma Demir'), findsOneWidget);
+  });
+
+  testWidgets('with two patients the list is shown first', (tester) async {
+    for (final (id, name) in [('p1', 'Ali Demir'), ('p2', 'Fatma Demir')]) {
+      backend.rows('patients').add({'id': id, 'full_name': name, 'medical_conditions': <String>[]});
+    }
+    await tester.pumpWidget(const MaterialApp(home: PatientSelectionScreen()));
+    await tester.pumpAndSettle();
+    expect(find.byType(LogTodayScreen), findsNothing);
+    await tap(tester, 'Fatma Demir');
+    expect(find.byType(LogTodayScreen), findsOneWidget);
   });
 
   test('emergency contacts are split into name and phone', () {

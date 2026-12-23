@@ -119,6 +119,7 @@ supabase/migrations/005_patient_blood_type.sql
 
 **Eklenenler**
 
+- Tek hasta varsa uygulama açılışta doğrudan o hastanın gününü açar; "Hasta değiştir" ile dönülen liste açık kalır
 - İlaçlara isteğe bağlı aç/tok karnına bilgisi (`medications.meal_timing`: `ac`, `tok`, `null`); doz verirken saatin yanında görünür. **`007` migration'ı yayından önce çalıştırılmalıdır**
 - İlaç düzenleme (`update_medication` RPC, tek transaction). `medication_logs` artık verildiği andaki ad, doz ve planlanan saati kendi satırında tutar; ilaç düzenlenince geçmiş değişmez. **`006` migration'ı uygulama yayınlanmadan önce çalıştırılmalıdır**
 - İlaçlar sayfası pop-up'ın yerini aldı. Sabah/Öğle/Akşam/Gece seçimi kaldırıldı; `medications.time_slot` kolonu `not null` olduğu için saatten türetilerek (`timeSlotFor`) doldurulmaya devam eder, uygulama okumaz
