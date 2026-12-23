@@ -28,7 +28,8 @@ class FakeAuth extends http.BaseClient {
     if (offline) throw http.ClientException('offline', request.url);
     final path = request.url.pathSegments.last;
     final raw = request is http.Request ? request.body : '';
-    final body = raw.isEmpty ? <String, dynamic>{} : jsonDecode(raw) as Map<String, dynamic>;
+    final body =
+        (raw.isEmpty ? null : jsonDecode(raw)) as Map<String, dynamic>? ?? <String, dynamic>{};
     requests.add((path, body));
     final (status, data) = _answer(path, body);
     return http.StreamedResponse(
