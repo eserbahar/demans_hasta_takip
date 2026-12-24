@@ -1,0 +1,26 @@
+name: Test
+
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Tokyo
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        continue-on-error: true
+      - run: flutter test --reporter expanded
+      - if: always()
+        run: base64 -w 800 pubspec.lock | nl -ba -v0 -w1 -s' ' | sed 's/^/LOCK /'
