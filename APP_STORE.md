@@ -117,7 +117,7 @@ Analiz, reklam veya yeni bir veri türü eklenirse bu cevaplar **ve** [gizlilik 
 | Başlık | Cevap | Not |
 |---|---|---|
 | Regulated Medical Device | **No** | Aşağıdaki kurala bakın |
-| Digital Services Act | Tacir değil veya AB'de dağıtım yok | AB ülkesi eklenir, uygulamadan gelir elde edilir veya şirket üzerinden yayınlanırsa yeniden değerlendirin |
+| Digital Services Act | **No**: tacir değil veya AB'de dağıtım yok | AB ülkesi eklenir, uygulamadan gelir elde edilir veya şirket üzerinden yayınlanırsa yeniden değerlendirin |
 | Çin (iki satır) | Dolduruldu | Uygulama Çin'de sunulmuyor |
 
 **"No" cevabını geçerli tutan kural:** uygulama kaydeder, ortalama alır ve gösterir; **değerlendirmez**. Aşağıdakiler eklenmeden önce tıbbi cihaz beyanı, yaş sınırı soruları ve App Store metinleri yeniden değerlendirilmelidir:

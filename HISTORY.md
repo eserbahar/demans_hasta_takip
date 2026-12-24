@@ -41,7 +41,7 @@ supabase/migrations/008_function_permissions.sql
 supabase/migrations/009_optional_urine_amount.sql
 ```
 
-`006`, `007` ve `009` gerçek projede çalıştırıldı. `008` (yalnızca yetkileri daraltır) için çalıştırıldığına dair onay yok; Supabase Security Advisor'da yaklaşık 6 uyarı kaldıysa çalıştırılmıştır, 15 uyarı varsa çalıştırılmamıştır.
+Dokuz migration'ın tümü gerçek projede çalıştırıldı.
 
 `001` ile oluşturulan tablolar:
 
