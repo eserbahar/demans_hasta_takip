@@ -369,17 +369,72 @@ Bu plan, uygulanabilir ve güvenli bir hasta bakım takip sistemi kurmak için g
 2. **Düzeltme:** aynı kayıt, kendi giriş penceresinde mevcut değerleriyle açılır.
 3. İlaç dozlarında ayrıca düşünülmeli: silinen veya düzeltilen doz "Bekleyen" listesini ve çift doz riskini etkiler.
 
-**Sonrasında:**
+**Sonrasında, bu sırayla:**
 
-1. İlaç hatırlatıcıları (bildirim).
-2. Hastayı bakıcılar arasında paylaşma; `patient_access` yönetimi. Hesap silmenin paylaşılan hastalara etkisi önce çözülmeli (bkz. HISTORY, `004`).
-3. İsteğe bağlı Face ID kilidi.
-4. Doktor rolü için ayrı ekran ve yetkiler.
-5. Günlük notlar için ekran (`daily_notes`).
-6. Android sürümü.
-7. Integration testleri.
+1. **Telefondaki hatırlatıcılar** (bkz. 8.2). SQL gerektirmez.
+2. **Hasta paylaşımı ve roller** (bkz. 8.1). SQL gerektirir; App Store incelemesi bitmeden başlanmaz.
+3. **Kişiler arası bildirimler** (bkz. 8.2). Paylaşım tamamlanınca.
+
+**Diğer:** isteğe bağlı Face ID kilidi, günlük notlar ekranı (`daily_notes`), Android sürümü, integration testleri.
 
 Eski sıvı hedefi, ilerleme çubukları ve "SIVI ALARMI" gibi uyarılar, tıbbi cihaz beyanını etkileyebileceği için eklenmeden önce değerlendirilmelidir.
+
+### 8.1 Hasta paylaşımı ve roller
+
+Amaç: aynı hastaya bakan kişilerin ortak hesap kullanmak yerine kendi hesaplarıyla girmesi.
+
+**Mevcut durum**
+
+| Parça | Durum |
+|---|---|
+| Bir hastaya birden fazla hesap bağlama (`patient_access`) | Veritabanında hazır |
+| Hastayı yalnızca bağlı hesapların görmesi (RLS) | Hazır, kullanımda |
+| Kaydı kimin girdiği (`logged_by`) | Saklanıyor, uygulamada gösterilmiyor |
+| Roller (`patient`, `caregiver`, `doctor`, `admin`) | Veritabanında var; **yakın** rolü yok |
+| Role göre yetki | Yok: hastaya bağlı herkes, doktor dahil, her şeyi okuyup değiştirebilir |
+| Davet etme ve erişimi kaldırma ekranı | Yok |
+
+**Önerilen roller** (henüz kesinleşmedi)
+
+| Rol | Okuma, grafikler, PDF | Kayıt girme ve ilaç yönetimi | Kişi davet etme ve çıkarma |
+|---|:---:|:---:|:---:|
+| Hasta sahibi (hastayı ekleyen) | Evet | Evet | Evet |
+| Bakıcı | Evet | Evet | Hayır |
+| Yakın | Evet | Hayır | Hayır |
+| Doktor | Evet | Hayır | Hayır |
+
+**Yapılacaklar**
+
+1. Yetkileri RLS politikalarında role göre ayırmak; yalnızca ekranda gizlemek yeterli değildir. Rol hesaba değil, hasta erişimine (`patient_access.role`) bağlı olmalı: aynı kişi bir hastanın bakıcısı, diğerinin yakını olabilir.
+2. Kısa süreli ve tek kullanımlık davet kodu; katılan kişiyi görme, rolünü değiştirme ve çıkarma ekranı.
+3. Kayıtlarda giren kişinin adını göstermek. Kullanıcılar şu an yalnızca kendi profilini okuyabilir (`profiles_select_self`).
+4. Hesap silmeyi değiştirmek: şu an sahibin hesabı silinince hasta herkes için silinir. Önce sahiplik devri gerekir (bkz. HISTORY, `004`).
+5. Başkasının kaydını düzeltme kuralını belirlemek: mevcut politikalar `logged_by = auth.uid()` ister.
+6. Gizlilik politikasını ve App Privacy cevaplarını gözden geçirmek; paylaşımı KVKK/GDPR değerlendirmesine eklemek.
+7. Eski build'lerin yeni kurallarla çalışmaya devam ettiğini test etmek.
+
+### 8.2 Hatırlatıcılar ve bildirimler
+
+Mevcut durum: başlanmadı.
+
+**Aşama 1: Telefondaki hatırlatıcılar** (sunucu ve SQL gerekmez)
+
+- İlaç saati geldiğinde hatırlatma; saatler İlaçlar sayfasındaki kayıtlardan alınır.
+- "Bugün henüz kayıt girilmedi" hatırlatması, kullanıcının seçtiği saatte.
+- Her tür ayrı açılıp kapatılabilir; bildirim izni ilk açılışta değil, kullanıcı özelliği açarken istenir.
+- Doz bu telefonda verildi olarak kaydedildiyse o günkü hatırlatma iptal edilir.
+- İlaç eklenince, düzenlenince, silinince ve çıkış yapılınca planlanan hatırlatmalar yenilenir.
+- Sınır: telefon, dozun başka bir telefondan verildiğini bilemez. Bildirim metni bu yüzden "verilmedi" demez, yalnızca kontrol etmeyi hatırlatır.
+
+**Aşama 2: Kişiler arası bildirimler** (8.1 tamamlanınca, sunucu gerekir)
+
+- "08:00 dozu verildi" veya "Akşam dozu henüz kaydedilmedi".
+- Apple Push Notification altyapısı, cihaz kayıtları ve zamanlanmış sunucu işi gerekir; yeni hizmet sağlayıcı eklenirse gizlilik politikası güncellenir.
+
+**Her iki aşama için kurallar**
+
+- Kilit ekranında hasta adı, ilaç adı veya ölçüm değeri gösterilmez; bunlar sağlık verisidir.
+- Hatırlatıcılar kullanıcının girdiği saatlere dayanır. Ölçüm değerine veya "3 saattir sıvı girilmedi" gibi bir değerlendirmeye bağlı uyarılar bu kapsamda değildir (bkz. [APP_STORE.md](APP_STORE.md), tıbbi cihaz kuralı).
 
 ## 9. 9 Kategorili Günlük Takip Yeniden Tasarımı
 
