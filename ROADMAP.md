@@ -374,6 +374,7 @@ Bu plan, uygulanabilir ve güvenli bir hasta bakım takip sistemi kurmak için g
 1. **Telefondaki hatırlatıcılar** (bkz. 8.2). SQL gerektirmez.
 2. **Hasta paylaşımı ve roller** (bkz. 8.1). SQL gerektirir; App Store incelemesi bitmeden başlanmaz.
 3. **Kişiler arası bildirimler** (bkz. 8.2). Paylaşım tamamlanınca.
+4. **Doktor web paneli** (bkz. 8.3). Paylaşım ve doktor rolü tamamlanınca.
 
 **Diğer:** isteğe bağlı Face ID kilidi, günlük notlar ekranı (`daily_notes`), Android sürümü, integration testleri.
 
@@ -435,6 +436,36 @@ Mevcut durum: başlanmadı.
 
 - Kilit ekranında hasta adı, ilaç adı veya ölçüm değeri gösterilmez; bunlar sağlık verisidir.
 - Hatırlatıcılar kullanıcının girdiği saatlere dayanır. Ölçüm değerine veya "3 saattir sıvı girilmedi" gibi bir değerlendirmeye bağlı uyarılar bu kapsamda değildir (bkz. [APP_STORE.md](APP_STORE.md), tıbbi cihaz kuralı).
+
+### 8.3 Doktor web paneli
+
+Amaç: doktorun, kendisiyle paylaşılan tüm hastaları bilgisayardan, telefona uygulama kurmadan izleyebilmesi.
+
+Mevcut durum: başlanmadı. Web sürümü var, ama bakıcı uygulamasının aynısıdır ve telefon ekranına göre tasarlanmıştır. Doktora şimdilik PDF özeti gönderilebilir.
+
+**İlk sürüm**
+
+- Hasta listesi: arama, son kayıt tarihi, yeni davetler
+- Hasta sayfası: bilgiler, güncel ilaçlar, geniş ekrana uygun grafikler (7/30/90 gün ve seçilen tarih aralığı), günlük kayıtlar
+- PDF indirme
+- Bakıcının da görebildiği doktor notu (yeni tablo gerekir)
+
+**Sonra değerlendirilecek:** ilaç planı için öneri (bakıcı onaylamadan değişmez), klinikteki birden fazla doktor, kayıtların dışa aktarılması.
+
+**Erişim ve güvenlik**
+
+- Doktor yalnızca hasta sahibinin davet ettiği hastaları görür; sahip erişimi istediği an kaldırabilir.
+- Buradaki "panel" yönetici yetkisi anlamına gelmez: veritabanındaki `admin` rolü doktorlara verilmez. Mevcut `can_manage_patient_access` fonksiyonu doktora erişim yönetme yetkisi verir; panelden önce kaldırılmalıdır.
+- İki adımlı giriş zorunlu, oturum süresi sınırlı olmalı; kimin hangi hastaya ne zaman baktığı kaydedilmeli.
+- Doktorun kimliğinin doğrulanıp doğrulanmayacağı kararlaştırılmalı. İlk sürümde güven, sahibin kendi doktorunu davet etmesine dayanır.
+
+**Başlamadan önce**
+
+- 8.1 tamamlanmış ve rol yetkileri veritabanında test edilmiş olmalı.
+- Hukuki değerlendirme: doktorun profesyonel kullanımı KVKK/GDPR sorumluluklarını ve tıbbi cihaz değerlendirmesini değiştirebilir. Risk puanı, uyarı veya değer yorumu bu değerlendirme olmadan eklenmez (bkz. [APP_STORE.md](APP_STORE.md)).
+- Kendi alan adı (ör. ayrı bir panel adresi) ve Supabase Pro.
+- Teknik karar: aynı Flutter projesinde geniş ekran görünümü veya ayrı bir web uygulaması. Öneri: hesaplamalar ve grafikler ortak kaldığı için önce Flutter ile başlamak.
+- En az bir doktorla görüşüp hangi bilgilere gerçekten baktığını öğrenmek.
 
 ## 9. 9 Kategorili Günlük Takip Yeniden Tasarımı
 
