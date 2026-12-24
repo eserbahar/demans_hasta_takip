@@ -3,45 +3,121 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Demans Takip - Gizlilik Politikası</title>
+  <title>Demans Takip - Gizlilik Politikası / Privacy Policy</title>
   <style>
-    body { font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px; line-height: 1.6; color: #222; }
+    body { font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px; line-height: 1.6; color: #222; background: #fff; }
     h1 { font-size: 1.6rem; }
     h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+    a { color: #2F6F5E; }
+    nav a { display: inline-block; padding: 8px 16px 8px 0; font-weight: bold; }
+    section + section { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid #ccc; }
   </style>
 </head>
 <body>
-  <h1>Demans Takip - Gizlilik Politikası</h1>
-  <p>Son güncelleme: 23 Aralık 2026</p>
+  <nav><a href="#tr">Türkçe</a><a href="#en" lang="en">English</a></nav>
 
-  <p>Demans Takip ("Uygulama"), demans hastalarının günlük bakımını kaydetmek isteyen bakıcılar ve aile üyeleri için geliştirilmiş bir takip uygulamasıdır. Bu politika, hangi verilerin toplandığını ve nasıl kullanıldığını açıklar.</p>
+  <section id="tr" lang="tr">
+    <h1>Demans Takip - Gizlilik Politikası</h1>
+    <p>Son güncelleme: 24 Aralık 2026</p>
 
-  <h2>Toplanan veriler</h2>
-  <ul>
-    <li><strong>Hesap bilgileri:</strong> E-posta adresi ve şifre (şifre yalnızca doğrulama için, şifrelenmiş olarak saklanır).</li>
-    <li><strong>Hasta profili:</strong> Ad, doğum tarihi, kan grubu, kronik durumlar, acil iletişim bilgisi, bakıcı adı ve notlar.</li>
-    <li><strong>Bakım kayıtları:</strong> İlaç, beslenme, sıvı alımı, idrar çıkışı, dışkılama, fiziksel/zihinsel/sosyal aktivite, ateş/nabız/tansiyon kayıtları, puanlar ve notlar.</li>
-  </ul>
+    <p>Demans Takip ("Uygulama"), demans hastalarının günlük bakımını kaydetmek isteyen bakıcılar ve aile üyeleri için geliştirilmiş bir takip uygulamasıdır. Bu politika, hangi verilerin toplandığını ve nasıl kullanıldığını açıklar. iPhone uygulaması ve web sürümü için geçerlidir.</p>
 
-  <h2>Verilerin kullanımı</h2>
-  <p>Veriler yalnızca Uygulama'nın bakım takibi işlevini sağlamak için kullanılır. Verileriniz reklam, analiz veya izleme amacıyla kullanılmaz ve üçüncü taraflarla satılmaz ya da paylaşılmaz. Genel bakış PDF'i cihazınızda oluşturulur ve yalnızca siz paylaşmayı seçerseniz, seçtiğiniz kişiye gönderilir.</p>
+    <h2>Toplanan veriler</h2>
+    <ul>
+      <li><strong>Hesap bilgileri:</strong> Ad soyad, e-posta adresi, şifre ve hesap açarken bu politikayı onayladığınız tarih. Şifreniz okunabilir biçimde saklanmaz.</li>
+      <li><strong>Hasta profili:</strong> Ad, doğum tarihi, kan grubu, rahatsızlıklar, acil durumda aranacak kişinin adı ve telefonu, bakıcı adı ve notlar.</li>
+      <li><strong>İlaçlar:</strong> İlaç adı, doz, saatler, aç/tok bilgisi ve verilen dozlar.</li>
+      <li><strong>Bakım kayıtları:</strong> Beslenme, sıvı alımı, idrar çıkışı, dışkılama, fiziksel/zihinsel/sosyal aktivite, ateş/nabız/tansiyon, puanlar, notlar, kaydın zamanı ve kaydı giren kullanıcı.</li>
+    </ul>
+    <p>Bu bilgilerin bir kısmı sağlık verisidir. Yalnızca kaydetmeye yetkili olduğunuz kişilerin bilgilerini girin.</p>
 
-  <h2>Saklama ve güvenlik</h2>
-  <p>Veriler, Supabase altyapısında (PostgreSQL) saklanır ve aktarım sırasında şifrelenir. Erişim, satır düzeyinde güvenlik (RLS) kurallarıyla yalnızca ilgili hastaya yetkilendirilmiş kullanıcılarla sınırlandırılır.</p>
-  <p>Verileriniz, hesabınız açık olduğu sürece saklanır.</p>
+    <h2>Verilerin kullanımı</h2>
+    <p>Veriler yalnızca Uygulama'nın bakım takibi işlevini sağlamak için kullanılır. Reklam, analiz veya izleme amacıyla kullanılmaz ve satılmaz.</p>
+    <p>Genel Bakış grafikleri ve PDF özeti cihazınızda oluşturulur. PDF, yalnızca siz paylaşmayı seçerseniz, seçtiğiniz kişiye gönderilir. PDF; hasta bilgilerini, notları, güncel ilaçları ve kayıtları içerir.</p>
 
-  <h2>Tıbbi uyarı</h2>
-  <p>Uygulama bir kayıt ve takip aracıdır. Tıbbi tavsiye, teşhis veya tedavi sağlamaz ve bir sağlık profesyonelinin yerini almaz. Acil durumlarda yerel acil servis numarasını arayın.</p>
+    <h2>Verileri kimler görebilir?</h2>
+    <p>Hasta kayıtlarını yalnızca o hastaya yetkilendirilmiş kullanıcılar görebilir. Uygulama'nın geliştiricisi, veritabanının yöneticisi olarak kayıtlara teknik olarak erişebilir; bu erişim yalnızca bakım, hata giderme ve sizin talepleriniz için kullanılır.</p>
+    <p>Uygulama'nın çalışması için şu hizmet sağlayıcılar kullanılır:</p>
+    <ul>
+      <li><strong>Supabase:</strong> Hesapların ve tüm kayıtların saklanması.</li>
+      <li><strong>Google:</strong> Doğrulama ve şifre sıfırlama e-postalarının Gmail üzerinden gönderilmesi (e-posta adresiniz) ve yazı tiplerinin indirilmesi (IP adresiniz). Hasta kayıtları Google'a gönderilmez.</li>
+      <li><strong>GitHub:</strong> Web sürümünün ve bu sayfanın yayınlanması (IP adresiniz). Hasta kayıtları GitHub'a gönderilmez.</li>
+    </ul>
+    <p>Bu hizmet sağlayıcılar verileri bulunduğunuz ülkenin dışında işleyebilir.</p>
 
-  <h2>Haklarınız ve veri silme</h2>
-  <p>Hesabınızı Uygulama içinden <strong>Hesabım → Hesabı Sil</strong> adımlarıyla silebilirsiniz. Hesabınız hemen kapatılır ve kayıtlarınıza erişim durur. 30 gün içinde giriş yaparak hesabınızı geri alabilirsiniz. Bu sürenin sonunda hesabınız, eklediğiniz hastalar ve bu hastaların tüm kayıtları kalıcı olarak silinir. Yedek kopyalardaki veriler, yedeklerin saklama süresi dolduğunda silinir.</p>
-  <p>Sağlık verilerinin kaydedilmesine verdiğiniz onayı, hesabınızı silerek veya bize e-posta göndererek istediğiniz zaman geri çekebilirsiniz.</p>
-  <p>Verilerinize erişmek, düzeltilmesini veya 30 gün beklemeden silinmesini istemek için aşağıdaki adrese e-posta gönderebilirsiniz.</p>
+    <h2>Saklama ve güvenlik</h2>
+    <p>Veriler hem aktarılırken hem de saklanırken şifrelenir. Erişim, veritabanındaki güvenlik kurallarıyla sınırlandırılır.</p>
+    <p>Siz çıkış yapana kadar oturumunuz cihazınızda açık kalır. Cihazınızı ekran kilidiyle koruyun.</p>
+    <p>Verileriniz, hesabınız açık olduğu sürece saklanır.</p>
 
-  <h2>Çocukların gizliliği</h2>
-  <p>Uygulama 18 yaşın altındaki kullanıcılara yönelik değildir.</p>
+    <h2>Tıbbi uyarı</h2>
+    <p>Uygulama bir kayıt ve takip aracıdır. Tıbbi tavsiye, teşhis veya tedavi sağlamaz ve bir sağlık profesyonelinin yerini almaz. Acil durumlarda yerel acil servis numarasını arayın.</p>
 
-  <h2>İletişim</h2>
-  <p>E-posta: <a href="mailto:eserbahar@gmail.com">eserbahar@gmail.com</a></p>
+    <h2>Haklarınız ve veri silme</h2>
+    <p>Hesabınızı Uygulama içinden <strong>Hesabım → Hesabı Sil</strong> adımlarıyla silebilirsiniz. Hesabınız hemen kapatılır ve kayıtlarınıza erişim durur. 30 gün içinde giriş yaparak hesabınızı geri alabilirsiniz. Bu sürenin sonunda hesabınız, eklediğiniz hastalar ve bu hastaların tüm kayıtları kalıcı olarak silinir. Yedek kopyalardaki veriler, yedeklerin saklama süresi dolduğunda silinir.</p>
+    <p>Sağlık verilerinin kaydedilmesine verdiğiniz onayı, hesabınızı silerek veya bize e-posta göndererek istediğiniz zaman geri çekebilirsiniz.</p>
+    <p>Verilerinize erişmek, düzeltilmesini veya 30 gün beklemeden silinmesini istemek için aşağıdaki adrese e-posta gönderebilirsiniz.</p>
+
+    <h2>Çocukların gizliliği</h2>
+    <p>Uygulama 18 yaşın altındaki kullanıcılara yönelik değildir.</p>
+
+    <h2>Değişiklikler</h2>
+    <p>Bu politika değiştiğinde yeni hali, güncelleme tarihiyle birlikte bu sayfada yayınlanır.</p>
+
+    <h2>İletişim</h2>
+    <p>E-posta: <a href="mailto:eserbahar@gmail.com">eserbahar@gmail.com</a></p>
+  </section>
+
+  <section id="en" lang="en">
+    <h1>Demans Takip - Privacy Policy</h1>
+    <p>Last updated: 24 December 2026</p>
+
+    <p>Demans Takip (the "App") is a tracking app for caregivers and family members who want to record the daily care of people with dementia. This policy explains which data is collected and how it is used. It applies to the iPhone app and the web version. The App itself is in Turkish.</p>
+
+    <h2>Data we collect</h2>
+    <ul>
+      <li><strong>Account details:</strong> Full name, email address, password and the date you accepted this policy when signing up. Your password is not stored in readable form.</li>
+      <li><strong>Patient profile:</strong> Name, date of birth, blood type, medical conditions, name and phone number of the emergency contact, caregiver name and notes.</li>
+      <li><strong>Medication:</strong> Name, dose, times, whether it is taken on an empty or full stomach, and the doses given.</li>
+      <li><strong>Care records:</strong> Meals, fluid intake, urination, bowel movements, physical/mental/social activities, temperature/pulse/blood pressure, ratings, notes, the time of the entry and the user who made it.</li>
+    </ul>
+    <p>Some of this is health data. Only enter information about people whose data you are authorised to record.</p>
+
+    <h2>How the data is used</h2>
+    <p>The data is used only to provide the App's care tracking features. It is not used for advertising, analytics or tracking, and it is not sold.</p>
+    <p>The overview charts and the PDF summary are created on your device. The PDF is sent only if you choose to share it, and only to the person you choose. It contains the patient's details, notes, current medication and records.</p>
+
+    <h2>Who can see the data?</h2>
+    <p>Patient records are visible only to users authorised for that patient. As administrator of the database, the App's developer can technically access the records; this access is used only for maintenance, troubleshooting and handling your requests.</p>
+    <p>The App relies on these service providers:</p>
+    <ul>
+      <li><strong>Supabase:</strong> Stores the accounts and all records.</li>
+      <li><strong>Google:</strong> Sends the verification and password reset emails through Gmail (your email address) and delivers the fonts (your IP address). Patient records are not sent to Google.</li>
+      <li><strong>GitHub:</strong> Hosts the web version and this page (your IP address). Patient records are not sent to GitHub.</li>
+    </ul>
+    <p>These providers may process data outside your country.</p>
+
+    <h2>Storage and security</h2>
+    <p>Data is encrypted both in transit and at rest. Access is restricted by security rules in the database.</p>
+    <p>You stay signed in on your device until you sign out. Protect your device with a screen lock.</p>
+    <p>Your data is kept for as long as your account exists.</p>
+
+    <h2>Medical disclaimer</h2>
+    <p>The App is a record-keeping tool. It does not provide medical advice, diagnosis or treatment and does not replace a health professional. In an emergency, call your local emergency number.</p>
+
+    <h2>Your rights and deleting your data</h2>
+    <p>You can delete your account in the App under <strong>Hesabım → Hesabı Sil</strong> (My account → Delete account). Your account is closed immediately and access to your records stops. You can restore it within 30 days by signing in. After that, your account, the patients you added and all of their records are permanently deleted. Data in backups is deleted when the backups' retention period ends.</p>
+    <p>You can withdraw your consent to the recording of health data at any time by deleting your account or by emailing us.</p>
+    <p>To request access to your data, its correction, or its deletion without the 30-day wait, email the address below.</p>
+
+    <h2>Children's privacy</h2>
+    <p>The App is not intended for users under 18.</p>
+
+    <h2>Changes</h2>
+    <p>When this policy changes, the new version is published on this page with its date.</p>
+
+    <h2>Contact</h2>
+    <p>Email: <a href="mailto:eserbahar@gmail.com">eserbahar@gmail.com</a></p>
+  </section>
 </body>
 </html>
