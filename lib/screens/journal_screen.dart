@@ -34,6 +34,10 @@ class _JournalScreenState extends State<JournalScreen> {
   bool _loadFailed = false;
   bool _showOverview = false;
   bool _overviewOpened = false;
+  bool _isDeleting = false;
+
+  /// Raised when entries change, so that the overview loads them again.
+  int _revision = 0;
 
   @override
   void initState() {
@@ -92,7 +96,7 @@ class _JournalScreenState extends State<JournalScreen> {
     Future<List<Map<String, dynamic>>> rowsFor(String table, String columns) async {
       return await supabase
           .from(table)
-          .select(columns)
+          .select('id, $columns')
           .eq('patient_id', patientId)
           .gte('logged_at', startOfDay)
           .lt('logged_at', startOfNextDay)
@@ -108,6 +112,8 @@ class _JournalScreenState extends State<JournalScreen> {
       final name = row['medication_name'] as String?;
       final title = name != null ? '$name ${row['dosage']}' : 'İlaç verildi';
       return JournalEntry(
+        id: row['id'] as String,
+        table: 'medication_logs',
         time: DateTime.parse(row['logged_at'] as String).toLocal(),
         title: title,
         rating: row['rating'] as int?,
@@ -122,6 +128,8 @@ class _JournalScreenState extends State<JournalScreen> {
     final fluidRows = await rowsFor('fluid_entries', 'amount_ml, type, rating, notes, logged_at');
     result[ActivityCategoryId.fluid] = fluidRows.map((row) {
       return JournalEntry(
+        id: row['id'] as String,
+        table: 'fluid_entries',
         time: DateTime.parse(row['logged_at'] as String).toLocal(),
         title: describeDrink(row['type'] as String, row['amount_ml'] as int),
         rating: row['rating'] as int?,
@@ -138,6 +146,8 @@ class _JournalScreenState extends State<JournalScreen> {
       // Older entries still have an amount.
       final amount = row['amount_ml'] as int?;
       return JournalEntry(
+        id: row['id'] as String,
+        table: 'urine_entries',
         time: DateTime.parse(row['logged_at'] as String).toLocal(),
         title: [row['status'] as String, if (amount != null) '$amount ml'].join(' · '),
         rating: row['rating'] as int?,
@@ -153,12 +163,14 @@ class _JournalScreenState extends State<JournalScreen> {
     final nutritionRows =
         await rowsFor('nutrition_entries', 'rating, meal_type, portion_percent, notes, logged_at');
     result[ActivityCategoryId.nutrition] = nutritionRows.map((row) {
-      final entry = NutritionEntry.fromMap({...row, 'id': ''});
+      final entry = NutritionEntry.fromMap(row);
       final detail = [
         if (entry.mealType != null) entry.mealType,
         if (entry.portionPercent != null) '%${entry.portionPercent}',
       ].join(' · ');
       return JournalEntry(
+        id: row['id'] as String,
+        table: 'nutrition_entries',
         time: entry.loggedAt ?? DateTime.now(),
         title: detail.isEmpty ? 'Beslenme kaydı' : detail,
         rating: entry.rating,
@@ -172,8 +184,10 @@ class _JournalScreenState extends State<JournalScreen> {
     final bowelDescriptor = activityCategories.firstWhere((d) => d.id == ActivityCategoryId.bowel);
     final bowelRows = await rowsFor('bowel_entries', 'rating, consistency, notes, logged_at');
     result[ActivityCategoryId.bowel] = bowelRows.map((row) {
-      final entry = BowelEntry.fromMap({...row, 'id': ''});
+      final entry = BowelEntry.fromMap(row);
       return JournalEntry(
+        id: row['id'] as String,
+        table: 'bowel_entries',
         time: entry.loggedAt ?? DateTime.now(),
         title: entry.consistency ?? 'Dışkılama kaydı',
         rating: entry.rating,
@@ -190,8 +204,10 @@ class _JournalScreenState extends State<JournalScreen> {
       'rating, temperature_c, pulse_bpm, bp_systolic, bp_diastolic, notes, logged_at',
     );
     result[ActivityCategoryId.vitals] = vitalsRows.map((row) {
-      final entry = VitalsEntry.fromMap({...row, 'id': ''});
+      final entry = VitalsEntry.fromMap(row);
       return JournalEntry(
+        id: row['id'] as String,
+        table: 'vitals_entries',
         time: entry.loggedAt ?? DateTime.now(),
         title: entry.summary.isEmpty ? 'Vital ölçüm' : entry.summary,
         rating: entry.rating,
@@ -214,8 +230,10 @@ class _JournalScreenState extends State<JournalScreen> {
       result[categoryId] = activityRows
           .where((row) => row['category'] == dbCategory.dbValue)
           .map((row) {
-        final entry = ActivityEntry.fromMap({...row, 'id': ''});
+        final entry = ActivityEntry.fromMap(row);
         return JournalEntry(
+          id: row['id'] as String,
+          table: 'activity_entries',
           time: entry.loggedAt ?? DateTime.now(),
           title: entry.durationMinutes != null ? '${entry.durationMinutes} dk' : descriptor.label,
           rating: entry.rating,
@@ -228,6 +246,84 @@ class _JournalScreenState extends State<JournalScreen> {
     }
 
     return result;
+  }
+
+  Future<void> _deleteEntry(JournalEntry entry) async {
+    final isDose = entry.categoryId == ActivityCategoryId.medication;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kayıt silinsin mi?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${formatTurkishDate(entry.time)}, ${entry.formattedTime}\n${entry.title}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isDose
+                  // A dose that disappears by mistake could be given twice.
+                  ? 'Bu doz verilmemiş sayılacak. İlaç gerçekten verildiyse silmeyin.'
+                  : 'Kayıt raporlardan da kalkacak.',
+            ),
+            const SizedBox(height: 4),
+            const Text('Bu işlem geri alınamaz.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sil', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isDeleting = true);
+    String message;
+    try {
+      await supabase.from(entry.table).delete().eq('id', entry.id).timeout(requestTimeout);
+      message = 'Kayıt silindi.';
+      if (mounted) {
+        setState(() {
+          _entriesByCategory[entry.categoryId]?.removeWhere((other) => other.id == entry.id);
+          _revision++;
+        });
+      }
+    } catch (error) {
+      debugPrint('Kayıt silinemedi: $error');
+      message = 'Kayıt silinemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.';
+    }
+    if (!mounted) return;
+    setState(() => _isDeleting = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _buildEntryMenu(JournalEntry entry) {
+    return PopupMenuButton<void>(
+      tooltip: '${entry.formattedTime} ${entry.title}: seçenekler',
+      enabled: !_isDeleting,
+      icon: const Icon(Icons.more_vert, color: AppColors.mutedText),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          onTap: () => _deleteEntry(entry),
+          child: const Row(
+            children: [
+              Icon(Icons.delete_outline, color: Colors.red),
+              SizedBox(width: 12),
+              Text('Sil', style: TextStyle(color: Colors.red)),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildCategorySection(ActivityCategoryDescriptor descriptor) {
@@ -299,6 +395,7 @@ class _JournalScreenState extends State<JournalScreen> {
                             ],
                           ),
                         ),
+                        _buildEntryMenu(entry),
                       ],
                     ),
                   );
@@ -350,7 +447,11 @@ class _JournalScreenState extends State<JournalScreen> {
               children: [
                 _buildDailyView(),
                 if (_overviewOpened && widget.selectedPatient != null)
-                  OverviewTab(patient: widget.selectedPatient!, onOpenDay: _openDay)
+                  OverviewTab(
+                    patient: widget.selectedPatient!,
+                    revision: _revision,
+                    onOpenDay: _openDay,
+                  )
                 else
                   const SizedBox(),
               ],

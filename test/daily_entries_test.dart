@@ -108,6 +108,9 @@ class FakeSupabase extends http.BaseClient {
           row.addAll(jsonDecode(body) as Map<String, dynamic>);
         }
         return query.containsKey('select') ? matching : null;
+      case 'DELETE':
+        rows(table).removeWhere(matching.contains);
+        return null;
       default:
         final select = query['select']!.single;
         final columns = select.replaceAll(RegExp(r',\w+\(.*?\)'), '').split(',');
@@ -669,6 +672,75 @@ void main() {
     await tap(tester, 'Çık');
     expect(find.text('Hastayı Kaydet'), findsNothing);
     expect(backend.rows('patients'), isEmpty);
+  });
+
+  testWidgets('entries of today and earlier days can be deleted', (tester) async {
+    useLargeScreen(tester);
+    final now = DateTime.now();
+    String at(int daysAgo, int minute) =>
+        DateTime(now.year, now.month, now.day - daysAgo, 0, minute).toUtc().toIso8601String();
+    backend.rows('vitals_entries').addAll([
+      for (final (id, days, high) in [('v1', 1, 182), ('v2', 1, 128), ('v3', 0, 131)])
+        {
+          'id': id, 'patient_id': 'p1', 'rating': 4, 'logged_at': at(days, high ~/ 10),
+          'temperature_c': null, 'pulse_bpm': null, 'bp_systolic': high, 'bp_diastolic': 80,
+        },
+    ]);
+    List<Object?> left() => [for (final row in backend.rows('vitals_entries')) row['id']];
+    Future<void> openMenu(String title) async {
+      await tester.tap(find.byTooltip(RegExp('$title: seçenekler')));
+      await tester.pumpAndSettle();
+      await tap(tester, 'Sil');
+    }
+
+    await openHistory(tester);
+    await tap(tester, 'Genel Bakış');
+    expect(find.text('Ortalama 147/80'), findsOneWidget);
+    await tap(tester, 'Günlük');
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+
+    await openMenu('TA 182/80');
+    await tap(tester, 'Vazgeç');
+    expect(left(), ['v1', 'v2', 'v3']);
+
+    await openMenu('TA 182/80');
+    await tap(tester, 'Sil');
+    expect(left(), ['v2', 'v3']);
+    expect(find.text('TA 182/80'), findsNothing);
+    expect(find.text('TA 128/80'), findsOneWidget);
+    await tap(tester, 'Genel Bakış');
+    expect(find.text('Ortalama 130/80'), findsOneWidget);
+
+    await tap(tester, 'Günlük');
+    backend.offline = true;
+    await openMenu('TA 128/80');
+    await tester.tap(find.text('Sil').last);
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Kayıt silinemedi'), findsOneWidget);
+    expect(find.text('TA 128/80'), findsOneWidget);
+    expect(left(), ['v2', 'v3']);
+  });
+
+  testWidgets('a deleted dose is pending again', (tester) async {
+    await openPatient(tester);
+    await giveDose(tester);
+    await tap(tester, 'Kapat');
+    expect(tileRating(tester, 'İlaç'), 3);
+    await tester.tap(find.byTooltip('Geçmiş / Raporlar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(RegExp('Coraspin 100mg: seçenekler')));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Sil');
+    expect(find.textContaining('İlaç gerçekten verildiyse silmeyin'), findsOneWidget);
+    await tap(tester, 'Sil');
+    expect(backend.rows('medication_logs'), isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tileRating(tester, 'İlaç'), isNull);
+    await tap(tester, 'İlaç');
+    expect(find.text('Bekleyen:'), findsOneWidget);
   });
 
   testWidgets('the overview shows trends and opens a day', (tester) async {

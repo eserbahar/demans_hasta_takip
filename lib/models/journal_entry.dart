@@ -5,6 +5,10 @@ import '../config/activity_categories.dart';
 /// Display projection used by the Journal screen — one row per real
 /// Supabase entry, mapped from any of the 7 backing tables.
 class JournalEntry {
+  final String id;
+
+  /// Backing table, needed to change the entry.
+  final String table;
   final DateTime time;
   final String title;
   final String? detailText;
@@ -15,6 +19,8 @@ class JournalEntry {
   final IconData icon;
 
   const JournalEntry({
+    required this.id,
+    required this.table,
     required this.time,
     required this.title,
     this.detailText,

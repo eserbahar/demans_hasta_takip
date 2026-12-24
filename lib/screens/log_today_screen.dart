@@ -464,13 +464,15 @@ class _LogTodayScreenState extends State<LogTodayScreen> {
           IconButton(
             tooltip: 'Geçmiş / Raporlar',
             icon: const Icon(Icons.history),
-            onPressed: () {
-              Navigator.push(
+            onPressed: () async {
+              await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => JournalScreen(selectedPatient: _patient),
                 ),
               );
+              // Entries can be deleted there.
+              if (mounted) await _loadTodayCategoryStatus();
             },
           ),
           IconButton(

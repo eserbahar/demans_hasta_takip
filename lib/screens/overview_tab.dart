@@ -27,10 +27,16 @@ const _tables = {
 class OverviewTab extends StatefulWidget {
   final RemotePatient patient;
 
+  /// A new value makes the tab load the entries again.
+  final int revision;
+
   /// Shows a day in the daily view.
   final ValueChanged<DateTime> onOpenDay;
 
-  const OverviewTab({super.key, required this.patient, required this.onOpenDay});
+  const OverviewTab({super.key, required this.patient,
+    required this.onOpenDay,
+    this.revision = 0,
+  });
 
   @override
   State<OverviewTab> createState() => _OverviewTabState();
@@ -41,6 +47,7 @@ class _OverviewTabState extends State<OverviewTab> {
   Overview? _overview;
   bool _loadFailed = false;
   bool _isExporting = false;
+  int _latestLoad = 0;
 
   @override
   void initState() {
@@ -48,8 +55,15 @@ class _OverviewTabState extends State<OverviewTab> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(OverviewTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) _load();
+  }
+
   Future<void> _load() async {
     final length = _length;
+    final load = ++_latestLoad;
     setState(() {
       _overview = null;
       _loadFailed = false;
@@ -69,8 +83,8 @@ class _OverviewTabState extends State<OverviewTab> {
     } catch (error) {
       debugPrint('Genel bakış yüklenemedi: $error');
     }
-    // Ignore a late answer for a period the user has already left.
-    if (!mounted || length != _length) return;
+    // Ignore an answer that a newer request has overtaken.
+    if (!mounted || load != _latestLoad) return;
     setState(() {
       _overview = overview;
       _loadFailed = overview == null;
