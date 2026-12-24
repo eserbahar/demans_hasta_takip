@@ -21,7 +21,7 @@ Kaynak: [lib/config/app_colors.dart](lib/config/app_colors.dart) — `AppColors`
 
 - **Fraunces** (serif, sıcak, "hero" hissi) — başlıklar ve hasta adı gibi öne çıkan metinler için (`titleLarge`/`titleMedium`/`headlineSmall`/`headlineMedium`).
 - **Figtree** (sans-serif, okunaklı) — gövde metni ve genel AppBar başlıkları için (varsayılan `textTheme`).
-- Her ikisi de `google_fonts` paketiyle (`pubspec.yaml`) CDN üzerinden yüklenir; ekstra font dosyası projeye eklenmedi.
+- Her ikisi de `google_fonts` paketiyle (`pubspec.yaml`) CDN üzerinden yüklenir; uygulama ekranları için font dosyası projede yoktur. PDF, Türkçe harfler için `assets/fonts/` altındaki Roboto'yu kullanır.
 - Neden bu ikili: demans bakıcıları genellikle zaman baskısı altında, bazen yaşlı kullanıcılar — okunaklı ama sıcak/klinik-olmayan bir görünüm hedeflendi (düz mavi Material rengi yerine).
 
 ## Kategori → İkon / Renk Eşlemesi
@@ -49,8 +49,26 @@ Bu sıra hem "Bugünü Kaydet" grid'inde hem de Günlük ekranındaki bölüm s�
 - 1-5 yıldız, "ne kadar iyi geçti" anlamında: 5 = çok iyi/sorunsuz, 1 = reddetti/çok kötü.
 - **Tüm 9 kategori de yıldız alır** — Ateş/Nabız/Tansiyon dahil (başlangıçta "vitals yıldız almasın" kararı alınmıştı, tasarım incelemesi sırasında kullanıcı isteğiyle geri alındı; tüm kategoriler tutarlı olsun diye).
 - Boş durumda (o gün için kayıt yok): 5 boş/outline yıldız + altında soluk "Günlük veri girişi yapılmadı" metni.
-- Dolu durumda: yıldızlar kategori rengiyle dolar, metin kaybolur, yerine gerçek detay (ör. "+200 ml Su", "38.5°C") gelir.
+- Dolu durumda: yıldızlar kategori rengiyle dolar, metin kaybolur, vital bulgularda yerine ölçülen değerler gelir.
+- Girişte yıldızlar boş başlar ve seçim zorunludur; altında anlamı yazar (Çok kötü, Kötü, Orta, İyi, Çok iyi).
 - "Bugün" durumu tamamen okuma-zamanı bir tarih filtresidir (`logged_at` bugünün `[00:00, yarın 00:00)` aralığında mı) — ayrı bir sıfırlama mantığı yoktur, gece yarısı otomatik olarak sıfırlanmış görünür. Hiçbir kayıt silinmez/üzerine yazılmaz.
+
+## Formlar
+
+- Zorunlu alanın etiketinde kırmızı `*` (`#B3261E`) vardır; formun üstünde anlamı yazar. İsteğe bağlı alanlar işaretsizdir. Giriş ekranında `*` kullanılmaz.
+- Eksik alan kaydederken kırmızı çerçeve ve kısa bir mesajla gösterilir, düzeltilince mesaj kaybolur. Düğmelerin üstündeki özet, kaydırılmış formda da görünür.
+- Az seçenekli alanlarda açılır liste yerine tüm seçenekler düğme olarak görünür.
+- Hiçbir gözlem hazır seçili gelmez.
+- Etiketler telefonda kesilmeyecek kadar kısa olmalı (ör. ortak "Tansiyon (mmHg)" başlığı altında "Büyük / Küçük").
+- Pencereler beyaz, uzun formlar tam sayfadır ve kaydet düğmesi klavyenin üstünde kalır.
+
+## Grafikler
+
+- Kategori başına bir grafik; farklı birimler aynı grafikte birleştirilmez. Günlük toplamlar çubuk, ölçümler çizgidir.
+- Renk kategorinin rengidir. Tansiyonda büyük mercan `#C1483F`, küçük mavi `#3E7CB1`; açıklaması grafiğin altındadır.
+- Kayıtsız gün boş bırakılır, sıfır gösterilmez.
+- Renkler ve çizgiler "iyi/kötü" anlamı taşımaz; normal aralık gösterilmez.
+- PDF aynı grafikleri kullanır.
 
 ## Hesap Ekranları ve E-postalar
 
@@ -64,14 +82,13 @@ Bu sıra hem "Bugünü Kaydet" grid'inde hem de Günlük ekranındaki bölüm s�
 - 3x3 kategori grid'i: her kutu **aynı yükseklikte** (`mainAxisExtent`: ekranı dolduracak şekilde 190-300 px, `childAspectRatio` DEĞİL — bkz. [HISTORY.md](HISTORY.md) "Önemli uygulama notları"), iki gruba ayrılır:
   - **Üst grup** (dikey ortalanmış): ikon (56-70px tonlanmış daire, kutuyla ölçeklenir) + kategori adı (kalın, 2 satıra kadar).
   - **Alt grup** (kutunun altına sabitlenmiş): yıldız satırı + durum metni.
-- **Günlük**: aynı üst çubuk deseni + tarih seçici; 9 kategori bölümü aynı sırada, her biri gerçek Supabase verisiyle (yıldız + detay + not) veya "Bu kategoride bugün için kayıt yok." boş durumuyla.
-- **Kayıt Ekle** diyalogları: her kategori için ayrı bir dosya (`lib/screens/entries/*.dart`), ortak desen: yıldız girişi + kategoriye özel alan(lar) + not + Kaydet/İptal. **Bu alanların kesin içeriği henüz taslak** — kullanıcı ayrıca belirleyecek.
+- **Günlük**: aynı üst çubuk deseni + tarih seçici; 9 kategori bölümü aynı sırada, her biri gerçek Supabase verisiyle (yıldız + detay + not) veya "Bu kategoride kayıt yok." boş durumuyla.
+- **Kayıt Ekle** diyalogları: her kategori için ayrı bir dosya (`lib/screens/entries/*.dart`), ortak pencere (`entry_dialog.dart`): kategoriye özel alan(lar) + yıldız + not + İptal/Kaydet.
 
 ## Bilinçli Kapsam Dışı Bırakmalar
 
 Eski "Ana Sayfa" ekranındaki şu özellikler bu tasarımda **kullanıcı onayıyla** kaldırıldı, henüz başka bir yerde karşılığı yok:
 - Sıvı/idrar hedef ayarı dialogu ve ilerleme çubukları
 - "SIVI ALARMI" (3 saattir sıvı girilmedi) uyarı banner'ı
-- Hasta profili düzenleme penceresi (kronik durumlar vb.)
 
 Üst çubuktaki "Geçmiş/Raporlar" ikonu Günlük ve Genel Bakış (7/30/90 gün) sekmelerini açar.

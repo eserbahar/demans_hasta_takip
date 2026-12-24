@@ -287,6 +287,12 @@ Tamamlanan temel işler:
 - Hesap oluşturma, şifre yenileme (e-posta koduyla) ve hesap silme (30 gün geri alma süresiyle) eklendi; kullanıcı rolleri veritabanında kilitlendi (`003_lock_user_roles.sql`).
 - İlaç durumu, bağlantı hataları ve çift kayıt sorunları düzeltildi; widget testleri eklendi.
 - iOS sürümü Codemagic ile TestFlight'a yükleniyor.
+- Hasta bilgileri sayfası, hasta düzenleme, kan grubu ve acil arama eklendi.
+- İlaçlar sayfası: kesin saatler, düzenleme, aç/tok bilgisi; geçmiş dozlar verildikleri andaki bilgiyi korur.
+- Raporlar: günlük liste, 7/30/90 günlük grafikler ve doktor için PDF.
+- Giriş formları kesinleşti: zorunlu alanlar işaretli, hazır seçili değer yok, sıvı bardakla girilir, idrarda miktar sorulmaz.
+- Gizlilik politikası ve destek sayfası (Türkçe ve İngilizce).
+- **Sürüm 1.0.0, 24 Aralık 2026'da App Store incelemesine gönderildi** ([APP_STORE.md](APP_STORE.md)).
 
 Importance: 5 / 5
 Complexity: 4 / 5
@@ -355,29 +361,35 @@ Bu plan, uygulanabilir ve güvenli bir hasta bakım takip sistemi kurmak için g
 
 ## 8. Bir Sonraki Teknik Adımlar
 
-**App Store yayınından önce:** kendi alan adıyla e-posta servisi, KVKK/GDPR değerlendirmesi.
+**App Store yayınından önce:** KVKK/GDPR değerlendirmesi, Supabase Pro, iki adımlı giriş, kendi alan adıyla e-posta. Tam liste: [APP_STORE.md](APP_STORE.md).
 
-**Sonrasında:** günlük girişleri düzeltme/silme, ilaç hatırlatıcıları, hastayı bakıcılar arasında paylaşma ve aşağıdaki maddeler.
+**Sürüm 1.0.1:** günlük girişleri silme ve düzeltme, küçük adımlarla:
 
-1. 9 kategorinin giriş formu alanlarını kesinleştirmek (şu anki alanlar taslak/placeholder).
-2. Raporlar ekranını tasarlamak.
-3. PDF dışa aktarma ve "Doktorla paylaş" özelliklerini eklemek.
-4. Eski sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" uyarısı ve hasta profili düzenleme ekranının bu tasarımda nasıl (ve nereye) geri ekleneceğine karar vermek.
-5. Günlük notlar için Flutter CRUD ekranı eklemek.
-6. `patient_access` yönetimini doktor/admin akışına bağlamak.
-7. Supabase RLS testlerini gerçek kullanıcı rolleriyle doğrulamak — özellikle 4 yeni tablo (`nutrition_entries`, `bowel_entries`, `activity_entries`, `vitals_entries`).
-8. Integration testleri eklemek (widget ve unit testleri başladı).
-9. Bildirim özelliklerine geçmek.
+1. **Silme:** Günlük ekranında bir kayda dokununca, onay sorarak. Bugün, dün ve daha eski günlerin kayıtları için geçerlidir.
+2. **Düzeltme:** aynı kayıt, kendi giriş penceresinde mevcut değerleriyle açılır.
+3. İlaç dozlarında ayrıca düşünülmeli: silinen veya düzeltilen doz "Bekleyen" listesini ve çift doz riskini etkiler.
+
+**Sonrasında:**
+
+1. İlaç hatırlatıcıları (bildirim).
+2. Hastayı bakıcılar arasında paylaşma; `patient_access` yönetimi. Hesap silmenin paylaşılan hastalara etkisi önce çözülmeli (bkz. HISTORY, `004`).
+3. İsteğe bağlı Face ID kilidi.
+4. Doktor rolü için ayrı ekran ve yetkiler.
+5. Günlük notlar için ekran (`daily_notes`).
+6. Android sürümü.
+7. Integration testleri.
+
+Eski sıvı hedefi, ilerleme çubukları ve "SIVI ALARMI" gibi uyarılar, tıbbi cihaz beyanını etkileyebileceği için eklenmeden önce değerlendirilmelidir.
 
 ## 9. 9 Kategorili Günlük Takip Yeniden Tasarımı
 
 Bakıcıların günlük bakımı tek bir tutarlı akışla kaydetmesi için uygulama yeniden tasarlandı:
 
 - **Kategoriler**: İlaç, Beslenme, Sıvı Alımı, İdrar Çıkışı, Dışkılama, Fiziksel Aktivite, Zihinsel Aktivite, Sosyal Aktivite, Ateş/Nabız/Tansiyon.
-- **Puanlama**: Her kategori 1-5 yıldız ile "ne kadar iyi geçti" şeklinde puanlanır (5 = çok iyi, 1 = reddetti/çok kötü). Vital bulgular da dahil tüm kategoriler yıldız alır; İlaç/Sıvı/İdrar ayrıca kendi klinik alanlarını (doz durumu, ml, idrar durumu) korumaya devam eder — yıldız ve not bunlara ek olarak eklenmiştir, mevcut veriler kaybolmamıştır.
+- **Puanlama**: Her kategori 1-5 yıldız ile "ne kadar iyi geçti" şeklinde puanlanır (5 = çok iyi, 1 = reddetti/çok kötü). Vital bulgular da dahil tüm kategoriler yıldız alır; İlaç/Sıvı/İdrar ayrıca kendi klinik alanlarını (doz durumu, ml, idrar durumu) korur (idrarda miktar artık sorulmaz) — yıldız ve not bunlara ek olarak eklenmiştir, mevcut veriler kaybolmamıştır.
 - **"Bugünü Kaydet" ekranı**: Hasta seçildikten sonra açılan tek ana ekran. 3x3'lük kategori grid'i (sabit sıra: İlaç, Ateş/Nabız/Tansiyon, Beslenme / Sıvı Alımı, İdrar Çıkışı, Dışkılama / Fiziksel, Zihinsel, Sosyal Aktivite), her kutu o gün kayıt yoksa boş+hatırlatma metni, kayıt varsa dolu yıldız+detay gösterir. Kutuya dokununca ilgili kategori giriş penceresi açılır.
 - **Zaman damgası/sıfırlama**: Her kayıt gerçek `logged_at` zaman damgası taşır, hiçbir kayıt silinmez/üzerine yazılmaz. "Bugün" durumu salt okunur bir tarih filtresidir — gece yarısı otomatik olarak sıfırlanmış görünür, ayrı bir sıfırlama mantığı yoktur.
 - **Alt gezinme çubuğu kaldırıldı**: Eski "Ana Sayfa / Günlük / Ekle / Raporlar" sekmeleri yerine üst çubukta geçmiş ve hasta değiştirme ikonları var; yer tutucu PDF ve "Doktorla paylaş" ikonları App Store hazırlığında kaldırıldı.
 - **Görsel tasarım**: Sıcak krem arka plan (`#F6F2EA`), koyu ada yeşili vurgu rengi (`#2F6F5E`), Fraunces (başlık) + Figtree (gövde) yazı tipleri, her kategori için ayrı bir vurgu rengi. Tasarım önce bir HTML mockup (Artifact) üzerinde kullanıcıyla birlikte defalarca yinelenip onaylandı, sonra gerçek Flutter koduna geçirildi. Tam renk paleti, kategori/ikon eşlemesi ve mockup linki için bkz. [DESIGN.md](DESIGN.md).
-- **Bilinçli kapsam dışı bırakmalar**: Eski Ana Sayfa'daki sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı ve hasta profili düzenleme penceresinin bu tasarımda karşılığı yok; ayrı bir takip konusu olarak bekliyor. Raporlar ekranı de henüz yapılmadı.
+- **Bilinçli kapsam dışı bırakmalar**: Eski Ana Sayfa'daki sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ının bu tasarımda karşılığı yok. Hasta düzenleme ve raporlar sonradan eklendi.
 - **Yayına alma sonrası düzeltmeler**: İlk redesign push'undan sonra GitHub Pages'te canlı test edilince iki hata bulundu ve ayrı bir commit'te düzeltildi — AppBar'ların beyaz kalması (tema eksikliği) ve kategori grid'inin bazı ekran boyutlarında sığmaması (`childAspectRatio` yerine sabit `mainAxisExtent`'e geçildi). Detaylar [HISTORY.md](HISTORY.md)'de.

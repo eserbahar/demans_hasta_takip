@@ -35,7 +35,13 @@ supabase/migrations/002_activity_tracking.sql
 supabase/migrations/003_lock_user_roles.sql
 supabase/migrations/004_account_deletion.sql
 supabase/migrations/005_patient_blood_type.sql
+supabase/migrations/006_medication_log_snapshot.sql
+supabase/migrations/007_medication_meal_timing.sql
+supabase/migrations/008_function_permissions.sql
+supabase/migrations/009_optional_urine_amount.sql
 ```
+
+`006`, `007` ve `009` gerçek projede çalıştırıldı. `008` (yalnızca yetkileri daraltır) için çalıştırıldığına dair onay yok; Supabase Security Advisor'da yaklaşık 6 uyarı kaldıysa çalıştırılmıştır, 15 uyarı varsa çalıştırılmamıştır.
 
 `001` ile oluşturulan tablolar:
 
@@ -85,6 +91,10 @@ supabase/migrations/005_patient_blood_type.sql
 - 30 gün hem SQL'de hem `accountDeletionPeriod` sabitinde (`account_status_gate.dart`) yazılıdır; birlikte değiştirin.
 - **Hasta paylaşımı eklenirken yeniden ele alınmalı:** şu an silinen hesabın oluşturduğu hastalar, başkasıyla paylaşılmış olsa bile silinir. Başkasının hastasına kayıt girmiş bir hesap ise `on delete restrict` nedeniyle silinemez (uyarı loglanır).
 
+`006`: `medication_logs` her dozun o anki adını, dozunu ve planlanan saatini saklar (`snapshot_medication` trigger'ı eksik olanı ilaçtan doldurur); `update_medication` RPC'si bir ilacı ve saatlerini tek transaction'da değiştirir. `007`: `medications.meal_timing` ve RPC'nin yeni hali. `008`: fonksiyon ve `anon` yetkileri. `009`: `urine_entries.amount_ml` artık boş olabilir.
+
+Veritabanı `eu-west-1` (İrlanda) bölgesindedir.
+
 `005`: `patients.blood_type` (isteğe bağlı, sekiz geçerli değerle sınırlı). Bu kolonu okuyan uygulama sürümü yayınlanmadan **önce** çalıştırılmalıdır.
 
 ## Tamamlanan Flutter akışı
@@ -99,10 +109,18 @@ supabase/migrations/005_patient_blood_type.sql
 8. Hasta seçilince **"Bugünü Kaydet"** ekranı açılır (eski "dashboard"/"Ana Sayfa" ekranının yerini aldı, aynı zamanda ana ekrandır).
 9. Ekranda 9 kategori kutusu (İlaç, Ateş/Nabız/Tansiyon, Beslenme, Sıvı Alımı, İdrar Çıkışı, Dışkılama, Fiziksel/Zihinsel/Sosyal Aktivite) sabit sırada gösterilir; her kutu o günün durumunu (yıldız + detay veya boş/hatırlatma) canlı olarak Supabase'ten okur.
 10. Kutuya dokununca ilgili kategorinin giriş penceresi açılır; kaydedince ilgili tabloya `insert` yapılır ve grid yeniden yüklenir.
-11. Üst çubuktaki geçmiş ikonu **Günlük** ekranına gider; Günlük ekranı 9 kategoriyi de gerçek Supabase verisiyle (sayfa yenilense de kaybolmadan) listeler.
+11. Üst çubuktaki geçmiş ikonu raporlara gider: **Günlük** ve **Genel Bakış** (PDF paylaşımı burada). Günlük, 9 kategoriyi de gerçek Supabase verisiyle (sayfa yenilense de kaybolmadan) listeler.
 12. "PDF dışa aktar" ve "Doktorla paylaş" yer tutucu ikonları App Store hazırlığında kaldırıldı.
 13. Giriş ekranından hesap oluşturulur: form → e-postadaki kod (`verifyOTP`, `OtpType.signup`) → hasta listesi. Doğrulanmamış hesapla giriş denenirse doğrudan kod adımı açılır.
 14. "Şifremi unuttum": e-posta → kod + yeni şifre (`OtpType.recovery`, sonra `updateUser`) → hasta listesi; diğer oturumlar kapatılır.
+
+## 24 Aralık 2026: App Store gönderimi
+
+- Sürüm 1.0.0 (build 5, `8b536a8`) incelemeye gönderildi. Tüm seçimler ve metinler [APP_STORE.md](APP_STORE.md) dosyasında
+- Gizlilik politikası Türkçe ve İngilizce yeniden yazıldı: hizmet sağlayıcılar (Supabase, Google, GitHub), geliştiricinin teknik erişimi ve veritabanının yeri eklendi
+- Destek sayfası (`web/support.html`) eklendi
+- Test hesabı için 90 günlük kurgusal veri (`supabase/demo`)
+- App Store ekran görüntüleri (`docs/appstore`)
 
 ## 22-23 Aralık 2026 değişiklikleri
 
@@ -140,9 +158,12 @@ supabase/migrations/005_patient_blood_type.sql
 ## Önemli uygulama notları
 
 - `main.dart` artık yalnızca bootstrap/tema/Auth gate/login içeriyor; kod `lib/config`, `lib/models`, `lib/widgets`, `lib/screens`, `lib/screens/entries` klasörlerine bölündü (feature-based yapı).
-- 9 kategorinin giriş formu alanları (`nutrition_entry_dialog.dart` vb.) **taslak/placeholder** — kesinleşmiş tasarım değil, kullanıcı ayrıca belirleyecek.
+- **Eski build'ler aynı veritabanını kullanır.** `not null` kaldırmak bile eski sürümü bozabilir: build 4, miktarsız idrar kaydı olan hastada Genel Bakış'ı açamıyordu. Migration'dan önce kullanımdaki build'lerin yeni veriyi okuyabildiğini kontrol edin.
+- **Kategori formları** `showEntryDialog` üzerinden yazılır; yeni alanlar `form_fields.dart` bileşenlerini kullanmalı ve hazır seçili değerle gelmemelidir.
+- **Değerler yorumlanmaz.** Uyarı, normal aralık veya öneri eklemek tıbbi cihaz beyanını değiştirir (bkz. [APP_STORE.md](APP_STORE.md)).
+- **Testler:** Dart istemcisi büyük cevapları isolate'te çözer; test saati bunu beklemez (`tapAndLoad` yardımcı fonksiyonuna bakın).
 - İlaç kutusu artık tek bir ilaç yerine bekleyen/verilmiş ilaçları listeleyen bir "hub" penceresi açıyor (birden fazla ilaç tek kutuda temsil edildiği için).
-- Eski Ana Sayfa'daki sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı ve hasta profili düzenleme penceresi bu tasarımda **kaldırıldı** (kullanıcı onayıyla, şimdilik gerekli değil).
+- Eski Ana Sayfa'daki sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı bu tasarımda **kaldırıldı** (kullanıcı onayıyla, şimdilik gerekli değil).
 - Bakıcı yalnızca seçilen hastanın bakım verilerini görmelidir.
 - Hasta listesi ve erişim kapsamı RLS tarafından sınırlandırılmalıdır.
 - Her kayıt `patient_id` ve işlemi yapan kullanıcı ID'si (`logged_by`) ile ilişkilendirilmelidir.
@@ -171,16 +192,12 @@ Supabase endpoint bağlantısı ve `profiles` sorgusu gerçek projede doğrulanm
 
 ## Sıradaki işler
 
-- Günlük girişleri düzeltme/silme
-- Yayın öncesi kendi alan adıyla SMTP (şu an Gmail)
-- 9 kategorinin giriş formu alanlarını kesinleştirmek
-- Raporlar ekranı
-- PDF dışa aktarma ve doktorla paylaşma özellikleri
-- Eski sıvı/idrar hedef ayarı, ilerleme çubukları, uyarı banner'ı ve hasta profili düzenlemenin bu tasarımda nereye/nasıl geri ekleneceği
+- Yayından önce yapılacaklar: [APP_STORE.md](APP_STORE.md)
+- Günlük girişleri silme, sonra düzeltme (bugün, dün ve daha eski günler için)
+- Eski sıvı/idrar hedef ayarı ve ilerleme çubuklarının geri eklenip eklenmeyeceği
 - `daily_notes` için CRUD ekranı
 - doktor/bakıcı rol bazlı ekran ve izinler
 - hasta erişim yönetimi
-- günlük ve haftalık raporlar
 - bildirimler
 - integration testleri
 - Supabase CLI + Docker ile migration lint doğrulaması (proje şu an `supabase link` ile bağlı değil, migration'lar SQL Editor'den elle çalıştırılıyor)
