@@ -238,13 +238,11 @@ Supabase entegrasyonu ve 9 kategorili günlük takip tasarımı uçtan uca çal�
 
 Henüz tamamlanmamış başlıca konular:
 
-- Kaydedilmiş günlük girişleri düzeltme/silme (bugün, dün ve daha eski günler için)
-- Doktorun uygulamadan doğrudan rapor görmesi ("Yakında" ikonları App Store hazırlığında kaldırıldı)
+- Kararlaştırılan ekran ve form değişiklikleri: [ROADMAP.md](ROADMAP.md), bölüm 8
 - Yayın öncesi kendi alan adıyla e-posta servisi (şu an Gmail SMTP)
 - Eski sıvı/idrar hedef ayarı, ilerleme çubukları, "SIVI ALARMI" banner'ı bu tasarımda henüz yok
-- Doktor/bakıcı rolüne göre ayrı yetki ve ekranlar
-- Hasta erişimi yönetim ekranı
-- Bildirimler ve üretim güvenliği kontrolleri
+- Hastayı linkle paylaşma, role göre yetki ve erişim yönetim ekranı
+- Hatırlatıcılar, paylaşılan bildirimler ve üretim güvenliği kontrolleri
 
 ## Lisans
 

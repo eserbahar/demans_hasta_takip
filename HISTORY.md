@@ -193,12 +193,11 @@ Supabase endpoint bağlantısı ve `profiles` sorgusu gerçek projede doğrulanm
 ## Sıradaki işler
 
 - Yayından önce yapılacaklar: [APP_STORE.md](APP_STORE.md)
-- Günlük girişleri silme, sonra düzeltme (bugün, dün ve daha eski günler için)
+- Kararlaştırılan ekran ve form değişiklikleri: [ROADMAP.md](ROADMAP.md), bölüm 8 (giriş silme/düzeltme ve doktor panelinden 25 Aralık 2026'da vazgeçildi)
 - Eski sıvı/idrar hedef ayarı ve ilerleme çubuklarının geri eklenip eklenmeyeceği
 - `daily_notes` için CRUD ekranı
-- doktor/bakıcı rol bazlı ekran ve izinler
-- hasta erişim yönetimi
-- bildirimler
+- hastayı linkle paylaşma, roller ve erişim yönetimi
+- hatırlatıcılar ve paylaşılan bildirimler
 - integration testleri
 - Supabase CLI + Docker ile migration lint doğrulaması (proje şu an `supabase link` ile bağlı değil, migration'lar SQL Editor'den elle çalıştırılıyor)
 

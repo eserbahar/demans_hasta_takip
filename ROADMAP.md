@@ -363,18 +363,39 @@ Bu plan, uygulanabilir ve güvenli bir hasta bakım takip sistemi kurmak için g
 
 **App Store yayınından önce:** KVKK/GDPR değerlendirmesi, Supabase Pro, iki adımlı giriş, kendi alan adıyla e-posta. Tam liste: [APP_STORE.md](APP_STORE.md).
 
-**Sürüm 1.0.1:** günlük girişleri silme ve düzeltme, küçük adımlarla:
+**Kararlar (25 Aralık 2026).** Geliştirme şu an durduruldu; aşağıdakiler onay verilince başlar. 3., 4. ve 5. bölümlerdeki ilk planla çelişen yerlerde bu bölüm geçerlidir.
 
-1. **Silme:** Günlük ekranında bir kayda dokununca, onay sorarak. Bugün, dün ve daha eski günlerin kayıtları için geçerlidir.
-2. **Düzeltme:** aynı kayıt, kendi giriş penceresinde mevcut değerleriyle açılır.
-3. İlaç dozlarında ayrıca düşünülmeli: silinen veya düzeltilen doz "Bekleyen" listesini ve çift doz riskini etkiler.
+**Adım 1: Ekran düzeltmeleri** (SQL gerektirmez)
 
-**Sonrasında, bu sırayla:**
+- [ ] Yenile düğmesi kaldırılacak.
+- [ ] Çıkış, **Hesabım** içine taşınacak.
+- [ ] **Hesabım**, aktivite giriş ekranından da açılacak.
+- [ ] **Ver**'e bastıktan sonra çıkan ekran kaldırılacak; doz tek dokunuşla kaydedilecek.
+- [ ] Verilen dozdaki **İptal Et** kaldırılacak. "Geri al" da eklenmeyecek.
+- [ ] İdrar: "Damla Damla" silinecek, "Sıkıştırma / Kaçırma" yerine "Kaçırma" yazacak.
+- [ ] Dışkılama: yalnızca Katı / Normal / Sıvı seçilebilecek.
+- [ ] Tüm uygulamada, PDF'te ve gizlilik sayfasında "Rahatsızlıklar" yerine "Hastalıklar" yazacak.
 
-1. **Telefondaki hatırlatıcılar** (bkz. 8.2). SQL gerektirmez.
-2. **Hasta paylaşımı ve roller** (bkz. 8.1). SQL gerektirir; App Store incelemesi bitmeden başlanmaz.
-3. **Kişiler arası bildirimler** (bkz. 8.2). Paylaşım tamamlanınca.
-4. **Doktor web paneli** (bkz. 8.3). Paylaşım ve doktor rolü tamamlanınca.
+Eski idrar ve dışkılama kayıtları test verisidir; yeni seçeneklere çevrilmeyecek.
+
+**Adım 2: Kayıtlar ve hasta formu** (SQL gerekebilir; App Store incelemesi bitmeden başlanmaz)
+
+- [ ] İlaç ve Ateş/Nabız/Tansiyon için yıldız olmayacak. Yerine sonraki ilaç ve saati ile son ölçümler görünecek. `vitals_entries.rating` şu an zorunlu olduğu için SQL gerekir; eski build'lerin boş değerle çalıştığı test edilmeli.
+- [ ] Verilme saatinin yanında ilacı kimin verdiği yazacak.
+- [ ] Günlük listede her kaydın saatinin yanında, kaydı giren kişinin adı yazacak.
+- [ ] Hasta formuna bakım veren adı ve telefonu eklenecek; birden çok kişi girilebilecek.
+
+**Adım 3:** Telefondaki hatırlatıcılar (bkz. 8.2). SQL gerektirmez.
+
+**Adım 4:** Hastayı uygulama linkiyle paylaşma ve roller (bkz. 8.1). SQL gerektirir.
+
+**Adım 5:** Aynı hastaya bakanlar arasında paylaşılan bildirimler (bkz. 8.2). Paylaşım tamamlanınca.
+
+**Yapılmayacaklar**
+
+- Girilen aktiviteleri değiştirme ve silme
+- Verilen ilacı iptal etme veya geri alma
+- Doktor web paneli (bkz. 8.3)
 
 **Diğer:** isteğe bağlı Face ID kilidi, günlük notlar ekranı (`daily_notes`), Android sürümü, integration testleri.
 
@@ -383,6 +404,8 @@ Eski sıvı hedefi, ilerleme çubukları ve "SIVI ALARMI" gibi uyarılar, tıbbi
 ### 8.1 Hasta paylaşımı ve roller
 
 Amaç: aynı hastaya bakan kişilerin ortak hesap kullanmak yerine kendi hesaplarıyla girmesi.
+
+**Karar:** Hasta, uygulama linkiyle paylaşılır. Linki açan kişinin listesine hasta otomatik gelir; hastayı yeniden oluşturması gerekmez.
 
 **Mevcut durum**
 
@@ -402,21 +425,21 @@ Amaç: aynı hastaya bakan kişilerin ortak hesap kullanmak yerine kendi hesapla
 | Hasta sahibi (hastayı ekleyen) | Evet | Evet | Evet |
 | Bakıcı | Evet | Evet | Hayır |
 | Yakın | Evet | Hayır | Hayır |
-| Doktor | Evet | Hayır | Hayır |
+
+Doktor paneli yapılmayacağı ve doktora PDF gönderileceği için ayrı bir doktor rolü önerilmiyor.
 
 **Yapılacaklar**
 
 1. Yetkileri RLS politikalarında role göre ayırmak; yalnızca ekranda gizlemek yeterli değildir. Rol hesaba değil, hasta erişimine (`patient_access.role`) bağlı olmalı: aynı kişi bir hastanın bakıcısı, diğerinin yakını olabilir.
-2. Kısa süreli ve tek kullanımlık davet kodu; katılan kişiyi görme, rolünü değiştirme ve çıkarma ekranı.
-3. Kayıtlarda giren kişinin adını göstermek. Kullanıcılar şu an yalnızca kendi profilini okuyabilir (`profiles_select_self`).
+2. Kısa süreli ve tek kullanımlık paylaşım linki. Uygulama yüklü değilse veya kişi giriş yapmamışsa ne olacağı tasarlanmalı. Katılan kişiyi görme, rolünü değiştirme ve çıkarma ekranı.
+3. Kayıtlarda giren kişinin adını (Adım 2) başka hesapların kayıtları için de göstermek. Kullanıcılar şu an yalnızca kendi profilini okuyabilir (`profiles_select_self`); aynı hastaya bağlı kişilerin yalnızca adı açılmalı.
 4. Hesap silmeyi değiştirmek: şu an sahibin hesabı silinince hasta herkes için silinir. Önce sahiplik devri gerekir (bkz. HISTORY, `004`).
-5. Başkasının kaydını düzeltme kuralını belirlemek: mevcut politikalar `logged_by = auth.uid()` ister.
-6. Gizlilik politikasını ve App Privacy cevaplarını gözden geçirmek; paylaşımı KVKK/GDPR değerlendirmesine eklemek.
-7. Eski build'lerin yeni kurallarla çalışmaya devam ettiğini test etmek.
+5. Gizlilik politikasını ve App Privacy cevaplarını gözden geçirmek; paylaşımı KVKK/GDPR değerlendirmesine eklemek.
+6. Eski build'lerin yeni kurallarla çalışmaya devam ettiğini test etmek.
 
 ### 8.2 Hatırlatıcılar ve bildirimler
 
-Mevcut durum: başlanmadı.
+Mevcut durum: başlanmadı. **Karar:** iki aşama da yapılacak.
 
 **Aşama 1: Telefondaki hatırlatıcılar** (sunucu ve SQL gerekmez)
 
@@ -437,35 +460,11 @@ Mevcut durum: başlanmadı.
 - Kilit ekranında hasta adı, ilaç adı veya ölçüm değeri gösterilmez; bunlar sağlık verisidir.
 - Hatırlatıcılar kullanıcının girdiği saatlere dayanır. Ölçüm değerine veya "3 saattir sıvı girilmedi" gibi bir değerlendirmeye bağlı uyarılar bu kapsamda değildir (bkz. [APP_STORE.md](APP_STORE.md), tıbbi cihaz kuralı).
 
-### 8.3 Doktor web paneli
+### 8.3 Doktor web paneli (yapılmayacak)
 
-Amaç: doktorun, kendisiyle paylaşılan tüm hastaları bilgisayardan, telefona uygulama kurmadan izleyebilmesi.
+25 Aralık 2026'da vazgeçildi: bakıcı, özeti doktora PDF olarak gönderir. Önceki ayrıntılı taslak git geçmişinde duruyor (`c629144`).
 
-Mevcut durum: başlanmadı. Web sürümü var, ama bakıcı uygulamasının aynısıdır ve telefon ekranına göre tasarlanmıştır. Doktora şimdilik PDF özeti gönderilebilir.
-
-**İlk sürüm**
-
-- Hasta listesi: arama, son kayıt tarihi, yeni davetler
-- Hasta sayfası: bilgiler, güncel ilaçlar, geniş ekrana uygun grafikler (7/30/90 gün ve seçilen tarih aralığı), günlük kayıtlar
-- PDF indirme
-- Bakıcının da görebildiği doktor notu (yeni tablo gerekir)
-
-**Sonra değerlendirilecek:** ilaç planı için öneri (bakıcı onaylamadan değişmez), klinikteki birden fazla doktor, kayıtların dışa aktarılması.
-
-**Erişim ve güvenlik**
-
-- Doktor yalnızca hasta sahibinin davet ettiği hastaları görür; sahip erişimi istediği an kaldırabilir.
-- Buradaki "panel" yönetici yetkisi anlamına gelmez: veritabanındaki `admin` rolü doktorlara verilmez. Mevcut `can_manage_patient_access` fonksiyonu doktora erişim yönetme yetkisi verir; panelden önce kaldırılmalıdır.
-- İki adımlı giriş zorunlu, oturum süresi sınırlı olmalı; kimin hangi hastaya ne zaman baktığı kaydedilmeli.
-- Doktorun kimliğinin doğrulanıp doğrulanmayacağı kararlaştırılmalı. İlk sürümde güven, sahibin kendi doktorunu davet etmesine dayanır.
-
-**Başlamadan önce**
-
-- 8.1 tamamlanmış ve rol yetkileri veritabanında test edilmiş olmalı.
-- Hukuki değerlendirme: doktorun profesyonel kullanımı KVKK/GDPR sorumluluklarını ve tıbbi cihaz değerlendirmesini değiştirebilir. Risk puanı, uyarı veya değer yorumu bu değerlendirme olmadan eklenmez (bkz. [APP_STORE.md](APP_STORE.md)).
-- Kendi alan adı (ör. ayrı bir panel adresi) ve Supabase Pro.
-- Teknik karar: aynı Flutter projesinde geniş ekran görünümü veya ayrı bir web uygulaması. Öneri: hesaplamalar ve grafikler ortak kaldığı için önce Flutter ile başlamak.
-- En az bir doktorla görüşüp hangi bilgilere gerçekten baktığını öğrenmek.
+Paylaşımdan önce yine de gerekli: `can_manage_patient_access` fonksiyonu doktor rolüne erişim yönetme yetkisi veriyor; bu yetki kaldırılmalıdır.
 
 ## 9. 9 Kategorili Günlük Takip Yeniden Tasarımı
 
